@@ -9,12 +9,16 @@ import java.util.function.Consumer;
  * Events are delivered synchronously in subscription order. Listeners registered
  * for a superclass or interface also receive matching subtype events.
  */
-public final class CrafterEventBus {
+public final class CrafterEventBus implements AutoCloseable {
     private final CopyOnWriteArrayList<Registration> listeners = new CopyOnWriteArrayList<>();
+    private volatile boolean closed;
 
-    public <E> Subscription subscribe(Class<E> eventType, Consumer<? super E> listener) {
+    public synchronized <E> Subscription subscribe(Class<E> eventType, Consumer<? super E> listener) {
         Objects.requireNonNull(eventType, "eventType");
         Objects.requireNonNull(listener, "listener");
+        if (closed) {
+            throw new IllegalStateException("This Crafter event bus is closed");
+        }
 
         Registration registration = new Registration(
                 eventType,
@@ -25,11 +29,27 @@ public final class CrafterEventBus {
 
     public <E> void post(E event) {
         Objects.requireNonNull(event, "event");
+        if (closed) {
+            return;
+        }
         for (Registration registration : listeners) {
             if (registration.eventType().isInstance(event)) {
                 registration.listener().accept(event);
             }
         }
+    }
+
+    /**
+     * Removes every listener and permanently closes this event bus.
+     * Closing is idempotent.
+     */
+    @Override
+    public synchronized void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        listeners.clear();
     }
 
     private record Registration(Class<?> eventType, Consumer<Object> listener) {
