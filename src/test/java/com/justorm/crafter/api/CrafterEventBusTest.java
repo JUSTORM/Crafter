@@ -52,6 +52,21 @@ class CrafterEventBusTest {
     }
 
     @Test
+    void listenerFailureDoesNotBlockOtherListenersAndIsRemoved() {
+        CrafterEventBus bus = new CrafterEventBus();
+        List<String> received = new ArrayList<>();
+        bus.subscribe(String.class, ignored -> {
+            throw new IllegalStateException("broken mod listener");
+        });
+        bus.subscribe(String.class, received::add);
+
+        assertDoesNotThrow(() -> bus.post("first"));
+        assertDoesNotThrow(() -> bus.post("second"));
+
+        assertEquals(List.of("first", "second"), received);
+    }
+
+    @Test
     void closingBusRemovesListenersAndStopsFutureDelivery() {
         CrafterEventBus bus = new CrafterEventBus();
         List<String> received = new ArrayList<>();
