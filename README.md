@@ -4,9 +4,15 @@
 
 Crafter busca ofrecer una plataforma propia para cargar mods de Minecraft Java, con una API estable y futuras capas de compatibilidad con otros ecosistemas.
 
+## Objetivo de esta etapa
+
+- Primera versión objetivo: **Minecraft Java 26.3**.
+- Runtime y compilación: **Java 25**, requerido por Minecraft 26.3.
+- Después de estabilizar la primera integración, se añadirá soporte para Minecraft Java 26.4 como objetivo separado.
+
 ## Implementado actualmente
 
-- Núcleo Java 21 y detección de mods `.jar`.
+- Núcleo Java y detección de mods `.jar`.
 - Validación de metadatos `crafter.mod.properties`.
 - API pública con `CrafterMod`, `CrafterContext` y `CrafterEventBus`.
 - Inicialización de mods Crafter antes de iniciar el cliente de Minecraft.
@@ -15,21 +21,22 @@ Crafter busca ofrecer una plataforma propia para cargar mods de Minecraft Java, 
 - Un classloader aislado por mod, detección de IDs duplicados e informes de errores individuales.
 - Eventos de ciclo de vida: mods descubiertos, mod inicializado, mod fallido y runtime listo.
 - Bus de eventos síncrono y seguro para uso entre hilos, con suscripciones a clases, superclases e interfaces; las notificaciones respetan el orden de suscripción.
-- Cierre del bus de eventos al terminar el apagado para liberar todos sus listeners y evitar conservar referencias a clases de mods descargados.
-- Instalador gráfico inicial que crea un perfil Crafter en el Launcher oficial.
-- Compilación y pruebas automatizadas con GitHub Actions.
+- Instalador gráfico experimental que prepara un perfil Crafter para Minecraft Java 26.3.
+- Compilación y pruebas automatizadas con GitHub Actions usando Java 25 y Gradle 9.1.0.
 
-## Compatibilidad actual
+## Estado real de compatibilidad
 
-Esta versión es una primera base ejecutable, todavía no un ModLoader completo dentro del juego. Los mods que usan la API propia de Crafter pueden ejecutar su inicialización Java. Aún faltan hooks de Minecraft, registros de bloques/ítems, eventos de juego, renderizado, mappings e integración por versión.
+Esta versión **todavía no es un ModLoader jugable dentro de Minecraft**. El núcleo Java puede descubrir e inicializar mods que implementen la API propia de Crafter, pero aún faltan hooks reales del juego, registros de bloques/ítems/entidades, eventos de juego, renderizado y una integración de classpath/arranque probada de extremo a extremo con el Launcher oficial.
 
-Los mods existentes de Fabric, Forge, NeoForge y Quilt todavía **no son compatibles**. Cada plataforma necesita un adaptador propio y una integración específica para cada versión de Minecraft. No se promete compatibilidad universal automática.
+El instalador y el perfil de lanzamiento siguen siendo experimentales y no deben considerarse verificados hasta probar una instalación limpia con Minecraft 26.3.
 
-## Requisitos
+Los mods existentes de Fabric, Forge, NeoForge y Quilt todavía **no son compatibles**. Cada plataforma necesita un adaptador propio y una integración específica por versión. No se promete compatibilidad universal automática.
 
-- JDK 21.
-- Gradle 8.10.2 o compatible.
-- Minecraft Java instalado mediante el Launcher oficial.
+## Requisitos de desarrollo
+
+- JDK 25.
+- Gradle 9.1.0 o compatible.
+- Minecraft Java 26.3 instalado mediante el Launcher oficial para las pruebas de integración.
 
 ## Compilar y probar
 
@@ -76,16 +83,17 @@ La clase de entrada debe tener un constructor público sin argumentos e implemen
         }
     }
 
-Crafter emite `SHUTDOWN_STARTED`, llama a `onShutdown` en orden inverso, publica `MOD_SHUTDOWN` y finalmente emite `SHUTDOWN_COMPLETED`. Libera el classloader del mod incluso si su callback falla. También se puede invocar `CrafterModLoader.shutdown()` desde código de integración para descargar los mods de forma controlada.
+Coloca el JAR en la carpeta `mods/`. Crafter buscará sus metadatos, creará su classloader y llamará a `onInitialize`. El contexto ofrece el logger, la versión de Crafter, la carpeta de mods y el bus de eventos. El bus entrega cada evento a los listeners registrados para su clase concreta o para cualquier superclase/interfaz compatible, respetando el orden en que se suscribieron.
 
-Coloca el JAR en la carpeta `mods/` de Minecraft. Crafter buscará sus metadatos, creará su classloader y llamará a `onInitialize` antes de iniciar el cliente. El contexto ofrece el logger, la versión de Crafter, la carpeta de mods y el bus de eventos. El bus entrega cada evento a los listeners registrados para su clase concreta o para cualquier superclase/interfaz compatible, respetando el orden en que se suscribieron. Las suscripciones se pueden cancelar llamando a `close()` sobre el objeto devuelto por `subscribe`. Cuando termina el apagado, el bus se cierra, elimina todas las suscripciones y rechaza nuevas.
+Crafter emite `SHUTDOWN_STARTED`, llama a `onShutdown` en orden inverso, publica `MOD_SHUTDOWN` y finalmente emite `SHUTDOWN_COMPLETED`. Libera el classloader del mod incluso si su callback falla. Las suscripciones se pueden cancelar llamando a `close()` sobre el objeto devuelto por `subscribe`; al terminar el apagado, el bus se cierra y elimina sus listeners.
 
 ## Próximas etapas
 
-1. Integrar hooks reales del juego para cada versión de Minecraft.
-2. Añadir registros de bloques, objetos, entidades y pantallas.
-3. Implementar adaptadores para Fabric, Forge, NeoForge y Quilt.
-4. Completar el instalador, selector de versiones y traducciones de su interfaz.
-5. Añadir configuración y diagnóstico dentro del juego.
+1. Corregir y verificar el arranque desde el Launcher oficial en Minecraft 26.3.
+2. Integrar hooks reales del juego.
+3. Añadir registros de bloques, objetos, entidades y pantallas.
+4. Implementar adaptadores para Fabric, Forge, NeoForge y Quilt.
+5. Completar el instalador, selector de idiomas y diagnóstico dentro del juego.
+6. Adaptar y probar la integración para Minecraft Java 26.4.
 
 Crafter sigue en desarrollo. Haz copias de seguridad de tus mundos antes de probar compilaciones experimentales.
