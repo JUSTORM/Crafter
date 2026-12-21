@@ -1,47 +1,52 @@
 package com.justorm.crafter.api;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class CrafterEventBusTest {
-    private record TestEvent(String value) {
-    }
-
     @Test
     void deliversEventsToSubscribers() {
         CrafterEventBus bus = new CrafterEventBus();
-        AtomicInteger received = new AtomicInteger();
+        List<String> received = new ArrayList<>();
+        bus.subscribe(String.class, received::add);
 
-        bus.subscribe(TestEvent.class, event -> {
-            assertEquals("hello", event.value());
-            received.incrementAndGet();
-        });
+        bus.post("hello");
 
-        bus.post(new TestEvent("hello"));
-
-        assertEquals(1, received.get());
+        assertEquals(List.of("hello"), received);
     }
 
     @Test
-    void closingSubscriptionStopsFutureEvents() {
+    void closingSubscriptionStopsDelivery() {
         CrafterEventBus bus = new CrafterEventBus();
-        AtomicInteger received = new AtomicInteger();
-        CrafterEventBus.Subscription subscription =
-                bus.subscribe(TestEvent.class, event -> received.incrementAndGet());
+        List<String> received = new ArrayList<>();
+        CrafterEventBus.Subscription subscription = bus.subscribe(String.class, received::add);
 
-        bus.post(new TestEvent("first"));
         subscription.close();
-        bus.post(new TestEvent("second"));
+        bus.post("ignored");
 
-        assertEquals(1, received.get());
+        assertEquals(List.of(), received);
     }
 
     @Test
-    void postingUnobservedEventIsSafe() {
+    void supportsSuperclassSubscriptionsAndKeepsRegistrationOrder() {
         CrafterEventBus bus = new CrafterEventBus();
-        assertDoesNotThrow(() -> bus.post(new TestEvent("no listeners")));
+        List<String> received = new ArrayList<>();
+        bus.subscribe(Object.class, ignored -> received.add("object"));
+        bus.subscribe(Number.class, ignored -> received.add("number"));
+        bus.subscribe(Integer.class, ignored -> received.add("integer"));
+
+        bus.post(42);
+
+        assertEquals(List.of("object", "number", "integer"), received);
+    }
+
+    @Test
+    void postingWithoutListenersDoesNotThrow() {
+        CrafterEventBus bus = new CrafterEventBus();
+        assertDoesNotThrow(() -> bus.post("hello"));
     }
 }
