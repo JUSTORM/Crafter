@@ -58,14 +58,26 @@ public final class CrafterModLoader {
 
         List<String> loaded = new ArrayList<>();
         List<String> failed = new ArrayList<>();
-        Set<String> ids = new HashSet<>();
+        ModDependencyResolver.Resolution resolution = ModDependencyResolver.resolve(discovered);
 
-        for (ModMetadata metadata : discovered) {
-            if (!ids.add(metadata.id())) {
-                logger.warning("Skipping duplicate mod id '" + metadata.id() + "' from " + metadata.file());
+        for (ModMetadata metadata : resolution.blocked()) {
+            String reason = resolution.reasons().getOrDefault(metadata.id(), "Duplicate mod ID");
+            logger.warning("Skipping mod '" + metadata.id() + "': " + reason);
+            failed.add(metadata.id());
+            eventBus.post(new CrafterLifecycleEvent(
+                    CrafterLifecycleEvent.Phase.MOD_FAILED, metadata.id(), reason));
+        }
+
+        for (ModMetadata metadata : resolution.ordered()) {
+            List<String> unavailable = metadata.depends().stream()
+                    .filter(dependency -> !loaded.contains(dependency))
+                    .toList();
+            if (!unavailable.isEmpty()) {
+                String reason = "Required mod(s) did not initialize: " + String.join(", ", unavailable);
+                logger.warning("Skipping mod '" + metadata.id() + "': " + reason);
                 failed.add(metadata.id());
                 eventBus.post(new CrafterLifecycleEvent(
-                        CrafterLifecycleEvent.Phase.MOD_FAILED, metadata.id(), "Duplicate mod ID"));
+                        CrafterLifecycleEvent.Phase.MOD_FAILED, metadata.id(), reason));
                 continue;
             }
 
