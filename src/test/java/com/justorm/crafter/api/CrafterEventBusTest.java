@@ -2,6 +2,7 @@ package com.justorm.crafter.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,5 +49,27 @@ class CrafterEventBusTest {
     void postingWithoutListenersDoesNotThrow() {
         CrafterEventBus bus = new CrafterEventBus();
         assertDoesNotThrow(() -> bus.post("hello"));
+    }
+
+    @Test
+    void closingBusRemovesListenersAndStopsFutureDelivery() {
+        CrafterEventBus bus = new CrafterEventBus();
+        List<String> received = new ArrayList<>();
+        bus.subscribe(String.class, received::add);
+
+        bus.close();
+        bus.close();
+        bus.post("ignored");
+
+        assertEquals(List.of(), received);
+    }
+
+    @Test
+    void closedBusRejectsNewSubscriptions() {
+        CrafterEventBus bus = new CrafterEventBus();
+        bus.close();
+
+        assertThrows(IllegalStateException.class,
+                () -> bus.subscribe(String.class, ignored -> { }));
     }
 }
