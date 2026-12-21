@@ -16,6 +16,9 @@ import java.util.logging.Logger;
 
 /** Loads and initializes mods that implement the Crafter API. */
 public final class CrafterModLoader {
+    private static final List<URLClassLoader> ACTIVE_CLASS_LOADERS = new ArrayList<>();
+    private static final List<CrafterMod> ACTIVE_MODS = new ArrayList<>();
+
     private CrafterModLoader() {
     }
 
@@ -44,9 +47,11 @@ public final class CrafterModLoader {
                 }
                 CrafterMod mod = (CrafterMod) entrypointClass.getDeclaredConstructor().newInstance();
                 mod.onInitialize(context);
+                ACTIVE_CLASS_LOADERS.add(classLoader);
+                ACTIVE_MODS.add(mod);
                 loaded.add(metadata.id());
                 logger.info("Initialized mod " + metadata.name() + " (" + metadata.id() + ")");
-            } catch (Throwable exception) {
+            } catch (Exception | LinkageError exception) {
                 failed.add(metadata.id());
                 logger.log(Level.SEVERE, "Could not initialize mod " + metadata.id(), exception);
             }
