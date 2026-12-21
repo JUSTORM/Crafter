@@ -26,13 +26,36 @@ public final class CrafterClient implements ClientModInitializer {
                         Component.literal("Crafter: Lista de mods")));
                 Screens.getWidgets(screen).add(crafterButton);
 
-                // Pixel-style C mark drawn over the vanilla button surface.
+                // Crafter ModLoader emblem: leather plate, metal frame and a 3x3 slot grid.
+                // Drawn as pixel rectangles so it stays crisp at Minecraft GUI scale.
                 ScreenEvents.afterExtract(screen).register((current, graphics, mouseX, mouseY, delta) -> {
-                    graphics.fill(x + 13, y + 10, x + 27, y + 14, 0xFF55DDE0);
-                    graphics.fill(x + 10, y + 14, x + 14, y + 26, 0xFF55DDE0);
-                    graphics.fill(x + 13, y + 26, x + 27, y + 30, 0xFF55DDE0);
-                    graphics.fill(x + 24, y + 14, x + 28, y + 18, 0xFFB8FFFF);
-                    graphics.fill(x + 24, y + 22, x + 28, y + 26, 0xFFB8FFFF);
+                    int left = x + 5;
+                    int top = y + 5;
+                    graphics.fill(left, top, left + 30, top + 30, 0xFF292521);
+                    graphics.fill(left + 2, top + 2, left + 28, top + 28, 0xFF8B633D);
+                    graphics.fill(left + 4, top + 4, left + 26, top + 26, 0xFFB77A43);
+                    // Metallic octagonal-style frame.
+                    graphics.fill(left + 4, top + 2, left + 26, top + 5, 0xFF77736B);
+                    graphics.fill(left + 4, top + 25, left + 26, top + 28, 0xFF77736B);
+                    graphics.fill(left + 2, top + 5, left + 5, top + 25, 0xFF77736B);
+                    graphics.fill(left + 25, top + 5, left + 28, top + 25, 0xFF77736B);
+                    graphics.fill(left + 5, top + 3, left + 25, top + 4, 0xFFC1B7A2);
+                    graphics.fill(left + 5, top + 26, left + 25, top + 27, 0xFF494640);
+                    // Nine recessed slots and their metal borders.
+                    for (int row = 0; row < 3; row++) {
+                        for (int column = 0; column < 3; column++) {
+                            int slotX = left + 8 + column * 6;
+                            int slotY = top + 8 + row * 6;
+                            graphics.fill(slotX, slotY, slotX + 5, slotY + 5, 0xFF4A4945);
+                            graphics.fill(slotX + 1, slotY + 1, slotX + 4, slotY + 4, 0xFF292A29);
+                            graphics.fill(slotX + 1, slotY + 1, slotX + 3, slotY + 2, 0xFF8D8980);
+                        }
+                    }
+                    // Corner rivets.
+                    graphics.fill(left + 3, top + 3, left + 5, top + 5, 0xFFD5C8AE);
+                    graphics.fill(left + 25, top + 3, left + 27, top + 5, 0xFFD5C8AE);
+                    graphics.fill(left + 3, top + 25, left + 5, top + 27, 0xFFD5C8AE);
+                    graphics.fill(left + 25, top + 25, left + 27, top + 27, 0xFFD5C8AE);
                 });
             }
         });
