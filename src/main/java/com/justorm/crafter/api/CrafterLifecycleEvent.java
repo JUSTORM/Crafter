@@ -7,6 +7,9 @@ public record CrafterLifecycleEvent(Phase phase, String modId, String message) {
         MODS_DISCOVERED,
         MOD_INITIALIZED,
         MOD_FAILED,
-        READY
+        READY,
+        SHUTDOWN_STARTED,
+        MOD_SHUTDOWN,
+        SHUTDOWN_COMPLETED
     }
 }
