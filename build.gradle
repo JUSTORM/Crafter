@@ -35,7 +35,7 @@ jar {
         attributes(
             'Implementation-Title': 'Crafter',
             'Implementation-Version': project.version,
-            'Main-Class': 'com.justorm.crafter.Crafter'
+            'Main-Class': 'com.justorm.crafter.installer.CrafterInstaller'
         )
     }
 }
@@ -45,4 +45,11 @@ tasks.register('runCrafter', JavaExec) {
     description = 'Runs Crafter mod discovery against the local mods directory.'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'com.justorm.crafter.Crafter'
+}
+
+tasks.register('runInstaller', JavaExec) {
+    group = 'application'
+    description = 'Opens the graphical Crafter installer.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.justorm.crafter.installer.CrafterInstaller'
 }
