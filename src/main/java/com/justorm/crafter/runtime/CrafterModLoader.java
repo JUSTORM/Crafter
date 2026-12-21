@@ -49,6 +49,8 @@ public final class CrafterModLoader {
         };
 
         logger.info("Discovering Crafter mods in " + modsDirectory.toAbsolutePath());
+        eventBus.post(new CrafterLifecycleEvent(
+                CrafterLifecycleEvent.Phase.DISCOVERY_STARTED, null, "Scanning mods directory"));
         List<ModMetadata> discovered = ModDiscovery.discover(modsDirectory);
         eventBus.post(new CrafterLifecycleEvent(
                 CrafterLifecycleEvent.Phase.MODS_DISCOVERED, null,
