@@ -13,7 +13,7 @@ Crafter busca ofrecer una plataforma propia para cargar mods de Minecraft Java, 
 ## Implementado actualmente
 
 - Núcleo Java y detección de mods `.jar`.
-- Validación de metadatos `crafter.mod.properties`.
+- Validación de metadatos `crafter.mod.properties`, con dependencias opcionales declaradas mediante `depends`.\n- Resolución de dependencias: carga primero los requisitos, detecta dependencias ausentes y ciclos, y omite mods cuyos requisitos no se inicializaron.
 - API pública con `CrafterMod`, `CrafterContext` y `CrafterEventBus`.
 - Inicialización de mods Crafter antes de iniciar el cliente de Minecraft.
 - Callback opcional `onShutdown` para que los mods liberen recursos al cerrar el juego, con cierre de classloaders en orden inverso.
@@ -83,7 +83,7 @@ La clase de entrada debe tener un constructor público sin argumentos e implemen
         }
     }
 
-Coloca el JAR en la carpeta `mods/`. Crafter buscará sus metadatos, creará su classloader y llamará a `onInitialize`. El contexto ofrece el logger, la versión de Crafter, la carpeta de mods y el bus de eventos. El bus entrega cada evento a los listeners registrados para su clase concreta o para cualquier superclase/interfaz compatible, respetando el orden en que se suscribieron.
+Coloca el JAR en la carpeta `mods/`. Crafter buscará sus metadatos, resolverá las dependencias y cargará primero los mods requeridos. La propiedad opcional `depends` acepta IDs separados por comas; si falta una dependencia, hay un ciclo o el requisito falla al inicializarse, el mod dependiente se omite con un motivo registrado. Después creará su classloader y llamará a `onInitialize`. El contexto ofrece el logger, la versión de Crafter, la carpeta de mods y el bus de eventos. El bus entrega cada evento a los listeners registrados para su clase concreta o para cualquier superclase/interfaz compatible, respetando el orden en que se suscribieron.
 
 Crafter emite `SHUTDOWN_STARTED`, llama a `onShutdown` en orden inverso, publica `MOD_SHUTDOWN` y finalmente emite `SHUTDOWN_COMPLETED`. Libera el classloader del mod incluso si su callback falla. Las suscripciones se pueden cancelar llamando a `close()` sobre el objeto devuelto por `subscribe`; al terminar el apagado, el bus se cierra y elimina sus listeners.
 
