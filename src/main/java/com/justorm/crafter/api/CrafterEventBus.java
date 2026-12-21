@@ -2,6 +2,8 @@ package com.justorm.crafter.api;
 
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.function.Consumer;
 
 /**
@@ -10,6 +12,7 @@ import java.util.function.Consumer;
  * for a superclass or interface also receive matching subtype events.
  */
 public final class CrafterEventBus implements AutoCloseable {
+    private static final Logger LOGGER = Logger.getLogger(CrafterEventBus.class.getName());
     private final CopyOnWriteArrayList<Registration> listeners = new CopyOnWriteArrayList<>();
     private volatile boolean closed;
 
@@ -27,14 +30,23 @@ public final class CrafterEventBus implements AutoCloseable {
         return () -> listeners.remove(registration);
     }
 
-    public <E> void post(E event) {
+    public void post(Object event) {
         Objects.requireNonNull(event, "event");
         if (closed) {
             return;
         }
         for (Registration registration : listeners) {
-            if (registration.eventType().isInstance(event)) {
+            if (!registration.eventType().isInstance(event)) {
+                continue;
+            }
+            try {
                 registration.listener().accept(event);
+            } catch (RuntimeException | LinkageError exception) {
+                // A broken mod listener must not prevent other mods from receiving
+                // the event or interrupt Crafter's lifecycle.
+                listeners.remove(registration);
+                LOGGER.log(Level.SEVERE,
+                        "Removed a Crafter event listener after it threw an exception", exception);
             }
         }
     }
