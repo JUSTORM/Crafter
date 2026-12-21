@@ -115,6 +115,8 @@ public final class CrafterModLoader {
         if (ACTIVE_MODS.isEmpty()) {
             return;
         }
+        List<CrafterEventBus> shutdownBuses = ACTIVE_MODS.stream()
+                .map(loadedMod -> loadedMod.context().eventBus()).distinct().toList();
         postToActiveMods(new CrafterLifecycleEvent(
                 CrafterLifecycleEvent.Phase.SHUTDOWN_STARTED, null, "Crafter is stopping"));
 
@@ -140,8 +142,9 @@ public final class CrafterModLoader {
                 ACTIVE_MODS.remove(loadedMod);
             }
         }
-        postToActiveMods(new CrafterLifecycleEvent(
-                CrafterLifecycleEvent.Phase.SHUTDOWN_COMPLETED, null, "All active mods stopped"));
+        CrafterLifecycleEvent completed = new CrafterLifecycleEvent(
+                CrafterLifecycleEvent.Phase.SHUTDOWN_COMPLETED, null, "All active mods stopped");
+        shutdownBuses.forEach(eventBus -> eventBus.post(completed));
     }
 
     private static void postToActiveMods(CrafterLifecycleEvent event) {
