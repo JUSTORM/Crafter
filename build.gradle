@@ -1,15 +1,20 @@
 plugins {
-    id 'java'
+    id 'net.fabricmc.fabric-loom' version '1.20-SNAPSHOT'
+    id 'maven-publish'
 }
 
 group = 'com.justorm.crafter'
-version = '0.1.0'
+version = '0.1.1'
 
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(25)
+loom {
+    splitEnvironmentSourceSets()
+
+    mods {
+        "crafter" {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+        }
     }
-    withSourcesJar()
 }
 
 repositories {
@@ -17,8 +22,19 @@ repositories {
 }
 
 dependencies {
+    minecraft "com.mojang:minecraft:26.3"
+    implementation "net.fabricmc:fabric-loader:0.20.1"
+    implementation "net.fabricmc.fabric-api:fabric-api:0.170.0+26.3"
+
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+    withSourcesJar()
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -30,13 +46,19 @@ tasks.withType(Test).configureEach {
     useJUnitPlatform()
 }
 
+processResources {
+    inputs.property "version", project.version
+    filesMatching("fabric.mod.json") {
+        expand "version": project.version
+    }
+}
+
 jar {
     archiveBaseName = 'Crafter'
     manifest {
         attributes(
             'Implementation-Title': 'Crafter',
-            'Implementation-Version': project.version,
-            'Main-Class': 'com.justorm.crafter.installer.CrafterInstaller'
+            'Implementation-Version': project.version
         )
     }
 }
@@ -46,11 +68,4 @@ tasks.register('runCrafter', JavaExec) {
     description = 'Runs Crafter mod discovery against the local mods directory.'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'com.justorm.crafter.Crafter'
-}
-
-tasks.register('runInstaller', JavaExec) {
-    group = 'application'
-    description = 'Opens the graphical Crafter installer.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'com.justorm.crafter.installer.CrafterInstaller'
 }
