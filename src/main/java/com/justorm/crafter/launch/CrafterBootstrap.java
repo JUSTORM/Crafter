@@ -21,6 +21,9 @@ public final class CrafterBootstrap {
         LOGGER.info("Crafter mod initialization finished: " + result.loadedCount()
                 + " loaded, " + result.failedCount() + " failed.");
 
+        Runtime.getRuntime().addShutdownHook(
+                new Thread(CrafterModLoader::shutdown, "Crafter-Mod-Shutdown"));
+
         try {
             Class<?> minecraftMain = Class.forName("net.minecraft.client.main.Main");
             Method main = minecraftMain.getMethod("main", String[].class);
