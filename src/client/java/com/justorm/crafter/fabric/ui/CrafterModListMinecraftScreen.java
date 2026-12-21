@@ -131,10 +131,11 @@ public final class CrafterModListMinecraftScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         int left = Math.max(8, (width - 470) / 2);
         int right = Math.min(width - 8, left + 470);
+        // Draw the translucent panel first so it stays behind every interactive widget.
         graphics.fill(left, 12, right, height - 10, 0xB8000000);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         graphics.centeredText(font, title, width / 2, 25, 0xFFFFFFFF);
         graphics.text(font, "Buscar mods", width / 2 - 210, 44, 0xFFFFFFFF);
         graphics.text(font, "Pulsa un mod para activarlo o desactivarlo. El archivo .jar se conserva.",
