@@ -57,6 +57,15 @@ class ModDiscoveryTest {
     }
 
     @Test
+    void skipsJarWithInvalidEntrypointClassName() throws IOException {
+        Path mods = Files.createDirectory(temporaryDirectory.resolve("mods"));
+        createJar(mods.resolve("invalid-entrypoint.jar"),
+                "id=broken\\nname=Broken\\nversion=1\\nentrypoint=not a class name\\n");
+
+        assertTrue(ModDiscovery.discover(mods).isEmpty());
+    }
+
+    @Test
     void createsMissingModsDirectory() throws IOException {
         Path mods = temporaryDirectory.resolve("not-created-yet");
 
