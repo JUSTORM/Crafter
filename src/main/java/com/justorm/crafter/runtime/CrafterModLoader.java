@@ -144,7 +144,10 @@ public final class CrafterModLoader {
         }
         CrafterLifecycleEvent completed = new CrafterLifecycleEvent(
                 CrafterLifecycleEvent.Phase.SHUTDOWN_COMPLETED, null, "All active mods stopped");
-        shutdownBuses.forEach(eventBus -> eventBus.post(completed));
+        shutdownBuses.forEach(eventBus -> {
+            eventBus.post(completed);
+            eventBus.close();
+        });
     }
 
     private static void postToActiveMods(CrafterLifecycleEvent event) {
