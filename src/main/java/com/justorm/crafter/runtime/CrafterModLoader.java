@@ -70,6 +70,7 @@ public final class CrafterModLoader {
             }
 
             URLClassLoader classLoader = null;
+            CrafterMod mod = null;
             try {
                 classLoader = new URLClassLoader(
                         new java.net.URL[] { metadata.file().toUri().toURL() },
@@ -80,7 +81,7 @@ public final class CrafterModLoader {
                             "Entrypoint must implement " + CrafterMod.class.getName());
                 }
 
-                CrafterMod mod = (CrafterMod) entrypointClass.getDeclaredConstructor().newInstance();
+                mod = (CrafterMod) entrypointClass.getDeclaredConstructor().newInstance();
                 mod.onInitialize(context);
                 ACTIVE_MODS.add(new LoadedMod(mod, classLoader, context));
                 loaded.add(metadata.id());
@@ -88,6 +89,18 @@ public final class CrafterModLoader {
                 eventBus.post(new CrafterLifecycleEvent(
                         CrafterLifecycleEvent.Phase.MOD_INITIALIZED, metadata.id(), metadata.name()));
             } catch (Exception | LinkageError exception) {
+                // Give a partially initialized mod a chance to release resources before
+                // discarding its class loader.
+                if (mod != null) {
+                    try {
+                        mod.onShutdown(context);
+                    } catch (Exception | LinkageError cleanupException) {
+                        exception.addSuppressed(cleanupException);
+                        logger.log(Level.WARNING,
+                                "Cleanup after failed initialization also failed for " + metadata.id(),
+                                cleanupException);
+                    }
+                }
                 if (classLoader != null) {
                     try {
                         classLoader.close();
@@ -107,7 +120,6 @@ public final class CrafterModLoader {
                 loaded.size() + " loaded, " + failed.size() + " failed"));
         return new Result(List.copyOf(loaded), List.copyOf(failed));
     }
-
 
     /**
      * Shuts down initialized mods in reverse load order and releases their class loaders.
