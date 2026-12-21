@@ -1,0 +1,76 @@
+package com.justorm.crafter;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class ModDiscoveryTest {
+    @TempDir
+    Path temporaryDirectory;
+
+    @Test
+    void discoversValidCrafterModJar() throws IOException {
+        Path mods = Files.createDirectory(temporaryDirectory.resolve("mods"));
+        createJar(mods.resolve("example.jar"), """
+                id=example
+                name=Example Mod
+                version=1.2.3
+                entrypoint=example.ExampleMod
+                """);
+
+        List<ModMetadata> discovered = ModDiscovery.discover(mods);
+
+        assertEquals(1, discovered.size());
+        assertEquals("example", discovered.getFirst().id());
+        assertEquals("Example Mod", discovered.getFirst().name());
+        assertEquals("1.2.3", discovered.getFirst().version());
+        assertEquals("example.ExampleMod", discovered.getFirst().entrypoint());
+    }
+
+    @Test
+    void ignoresJarWithoutCrafterMetadata() throws IOException {
+        Path mods = Files.createDirectory(temporaryDirectory.resolve("mods"));
+        createJar(mods.resolve("other-loader-mod.jar"), null);
+
+        assertTrue(ModDiscovery.discover(mods).isEmpty());
+    }
+
+    @Test
+    void skipsJarWithInvalidMetadataAndContinuesScanning() throws IOException {
+        Path mods = Files.createDirectory(temporaryDirectory.resolve("mods"));
+        createJar(mods.resolve("a-invalid.jar"), "id=bad id\nname=Broken\nversion=1\nentrypoint=broken.Main\n");
+        createJar(mods.resolve("b-valid.jar"), "id=good\nname=Good\nversion=1\nentrypoint=good.Main\n");
+
+        List<ModMetadata> discovered = ModDiscovery.discover(mods);
+
+        assertEquals(1, discovered.size());
+        assertEquals("good", discovered.getFirst().id());
+    }
+
+    @Test
+    void createsMissingModsDirectory() throws IOException {
+        Path mods = temporaryDirectory.resolve("not-created-yet");
+
+        assertTrue(ModDiscovery.discover(mods).isEmpty());
+        assertTrue(Files.isDirectory(mods));
+    }
+
+    private static void createJar(Path path, String metadata) throws IOException {
+        try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(path))) {
+            if (metadata != null) {
+                jar.putNextEntry(new JarEntry(ModDiscovery.METADATA_FILE));
+                jar.write(metadata.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                jar.closeEntry();
+            }
+        }
+    }
+}
