@@ -19,6 +19,9 @@ public record ModMetadata(String id, String name, String version, String entrypo
         if (!id.matches("[a-zA-Z0-9_-]+")) {
             throw new IOException("Invalid mod id: " + id);
         }
+        if (!entrypoint.matches("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*")) {
+            throw new IOException("Invalid entrypoint class name: " + entrypoint);
+        }
         return new ModMetadata(id, name, version, entrypoint, jarPath);
     }
 
