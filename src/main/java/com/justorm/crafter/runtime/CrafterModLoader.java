@@ -3,6 +3,8 @@ package com.justorm.crafter.runtime;
 import com.justorm.crafter.ModDiscovery;
 import com.justorm.crafter.ModMetadata;
 import com.justorm.crafter.api.CrafterContext;
+import com.justorm.crafter.api.CrafterEventBus;
+import com.justorm.crafter.api.CrafterLifecycleEvent;
 import com.justorm.crafter.api.CrafterMod;
 import java.io.IOException;
 import java.net.URLClassLoader;
@@ -11,22 +13,20 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /** Loads and initializes mods that implement the Crafter API. */
 public final class CrafterModLoader {
-    private static final List<URLClassLoader> ACTIVE_CLASS_LOADERS = new ArrayList<>();
-    private static final List<CrafterMod> ACTIVE_MODS = new ArrayList<>();
+    private static final List<URLClassLoader> ACTIVE_CLASS_LOADERS = new CopyOnWriteArrayList<>();
+    private static final List<CrafterMod> ACTIVE_MODS = new CopyOnWriteArrayList<>();
 
     private CrafterModLoader() {
     }
 
     public static Result load(Path modsDirectory, String crafterVersion, Logger logger) throws IOException {
-        List<ModMetadata> discovered = ModDiscovery.discover(modsDirectory);
-        List<String> loaded = new ArrayList<>();
-        List<String> failed = new ArrayList<>();
-        Set<String> ids = new HashSet<>();
+        CrafterEventBus eventBus = new CrafterEventBus();
         CrafterContext context = new CrafterContext() {
             @Override
             public Logger logger() {
@@ -42,35 +42,69 @@ public final class CrafterModLoader {
             public Path modsDirectory() {
                 return modsDirectory;
             }
+
+            @Override
+            public CrafterEventBus eventBus() {
+                return eventBus;
+            }
         };
+
+        logger.info("Discovering Crafter mods in " + modsDirectory.toAbsolutePath());
+        List<ModMetadata> discovered = ModDiscovery.discover(modsDirectory);
+        eventBus.post(new CrafterLifecycleEvent(
+                CrafterLifecycleEvent.Phase.MODS_DISCOVERED, null,
+                discovered.size() + " valid mod(s) found"));
+
+        List<String> loaded = new ArrayList<>();
+        List<String> failed = new ArrayList<>();
+        Set<String> ids = new HashSet<>();
 
         for (ModMetadata metadata : discovered) {
             if (!ids.add(metadata.id())) {
                 logger.warning("Skipping duplicate mod id '" + metadata.id() + "' from " + metadata.file());
                 failed.add(metadata.id());
+                eventBus.post(new CrafterLifecycleEvent(
+                        CrafterLifecycleEvent.Phase.MOD_FAILED, metadata.id(), "Duplicate mod ID"));
                 continue;
             }
+
+            URLClassLoader classLoader = null;
             try {
-                URLClassLoader classLoader = new URLClassLoader(
+                classLoader = new URLClassLoader(
                         new java.net.URL[] { metadata.file().toUri().toURL() },
                         CrafterMod.class.getClassLoader());
                 Class<?> entrypointClass = Class.forName(metadata.entrypoint(), true, classLoader);
                 if (!CrafterMod.class.isAssignableFrom(entrypointClass)) {
-                    classLoader.close();
                     throw new IllegalArgumentException(
                             "Entrypoint must implement " + CrafterMod.class.getName());
                 }
+
                 CrafterMod mod = (CrafterMod) entrypointClass.getDeclaredConstructor().newInstance();
                 mod.onInitialize(context);
                 ACTIVE_CLASS_LOADERS.add(classLoader);
                 ACTIVE_MODS.add(mod);
                 loaded.add(metadata.id());
                 logger.info("Initialized mod " + metadata.name() + " (" + metadata.id() + ")");
+                eventBus.post(new CrafterLifecycleEvent(
+                        CrafterLifecycleEvent.Phase.MOD_INITIALIZED, metadata.id(), metadata.name()));
             } catch (Exception | LinkageError exception) {
+                if (classLoader != null) {
+                    try {
+                        classLoader.close();
+                    } catch (IOException closeException) {
+                        exception.addSuppressed(closeException);
+                    }
+                }
                 failed.add(metadata.id());
                 logger.log(Level.SEVERE, "Could not initialize mod " + metadata.id(), exception);
+                eventBus.post(new CrafterLifecycleEvent(
+                        CrafterLifecycleEvent.Phase.MOD_FAILED, metadata.id(), exception.toString()));
             }
         }
+
+        eventBus.post(new CrafterLifecycleEvent(
+                CrafterLifecycleEvent.Phase.READY, null,
+                loaded.size() + " loaded, " + failed.size() + " failed"));
         return new Result(List.copyOf(loaded), List.copyOf(failed));
     }
 
