@@ -10,6 +10,7 @@ Crafter busca ofrecer una plataforma propia para cargar mods de Minecraft Java, 
 - Validación de metadatos `crafter.mod.properties`.
 - API pública con `CrafterMod`, `CrafterContext` y `CrafterEventBus`.
 - Inicialización de mods Crafter antes de iniciar el cliente de Minecraft.
+- Callback opcional `onShutdown` para que los mods liberen recursos al cerrar el juego, con cierre de classloaders en orden inverso.
 - Un classloader aislado por mod, detección de IDs duplicados e informes de errores individuales.
 - Eventos de ciclo de vida: mods descubiertos, mod inicializado, mod fallido y runtime listo.
 - Bus de eventos síncrono y seguro para uso entre hilos, con suscripciones a clases, superclases e interfaces; las notificaciones respetan el orden de suscripción.
@@ -66,7 +67,14 @@ La clase de entrada debe tener un constructor público sin argumentos e implemen
                 event -> context.logger().info("Crafter: " + event.phase())
             );
         }
+
+        @Override
+        public void onShutdown(CrafterContext context) {
+            context.logger().info("ExampleMod detenido.");
+        }
     }
+
+Crafter llama a `onShutdown` al cerrar Minecraft y libera el classloader del mod incluso si su callback falla. También se puede invocar `CrafterModLoader.shutdown()` desde código de integración para descargar los mods de forma controlada.
 
 Coloca el JAR en la carpeta `mods/` de Minecraft. Crafter buscará sus metadatos, creará su classloader y llamará a `onInitialize` antes de iniciar el cliente. El contexto ofrece el logger, la versión de Crafter, la carpeta de mods y el bus de eventos. El bus entrega cada evento a los listeners registrados para su clase concreta o para cualquier superclase/interfaz compatible, respetando el orden en que se suscribieron. Las suscripciones se pueden cancelar llamando a `close()` sobre el objeto devuelto por `subscribe`.
 
