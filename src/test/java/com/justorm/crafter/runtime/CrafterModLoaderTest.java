@@ -1,0 +1,90 @@
+package com.justorm.crafter.runtime;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.justorm.crafter.api.CrafterMod;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
+import javax.tools.ToolProvider;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class CrafterModLoaderTest {
+    @TempDir
+    Path temporaryDirectory;
+
+    @Test
+    void shutdownCallsModCallbackAndIsIdempotent() throws Exception {
+        Path modsDirectory = Files.createDirectory(temporaryDirectory.resolve("mods"));
+        createTestModJar(modsDirectory.resolve("shutdown-test.jar"));
+
+        String property = "crafter.test.shutdown.count";
+        System.clearProperty(property);
+        try {
+            CrafterModLoader.Result result = CrafterModLoader.load(
+                    modsDirectory, "test", java.util.logging.Logger.getLogger("CrafterTest"));
+
+            assertEquals(1, result.loadedCount());
+            assertEquals(0, result.failedCount());
+
+            CrafterModLoader.shutdown();
+            CrafterModLoader.shutdown();
+
+            assertEquals("1", System.getProperty(property));
+        } finally {
+            CrafterModLoader.shutdown();
+            System.clearProperty(property);
+        }
+    }
+
+    private void createTestModJar(Path jarPath) throws IOException {
+        Path sourceDirectory = Files.createDirectories(temporaryDirectory.resolve("source/fixture"));
+        Path classesDirectory = Files.createDirectories(temporaryDirectory.resolve("classes"));
+        Path sourceFile = sourceDirectory.resolve("ShutdownTestMod.java");
+        Files.writeString(sourceFile, """
+                package fixture;
+                import com.justorm.crafter.api.CrafterContext;
+                import com.justorm.crafter.api.CrafterMod;
+                public final class ShutdownTestMod implements CrafterMod {
+                    @Override
+                    public void onInitialize(CrafterContext context) {
+                    }
+                    @Override
+                    public void onShutdown(CrafterContext context) {
+                        String key = "crafter.test.shutdown.count";
+                        int count = Integer.parseInt(System.getProperty(key, "0"));
+                        System.setProperty(key, Integer.toString(count + 1));
+                    }
+                }
+                """, StandardCharsets.UTF_8);
+
+        var compiler = ToolProvider.getSystemJavaCompiler();
+        if (compiler == null) {
+            throw new IllegalStateException("Tests require a JDK compiler.");
+        }
+        Path apiLocation = Path.of(CrafterMod.class.getProtectionDomain()
+                .getCodeSource().getLocation().getPath());
+        int exitCode = compiler.run(null, null, null,
+                "-classpath", apiLocation.toString(),
+                "-d", classesDirectory.toString(),
+                sourceFile.toString());
+        if (exitCode != 0) {
+            throw new IOException("Could not compile the test mod, javac exit code: " + exitCode);
+        }
+
+        try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(jarPath))) {
+            jar.putNextEntry(new JarEntry("crafter.mod.properties"));
+            jar.write(("id=shutdown_test\nname=Shutdown Test\nversion=1.0\n"
+                    + "entrypoint=fixture.ShutdownTestMod\n").getBytes(StandardCharsets.UTF_8));
+            jar.closeEntry();
+
+            jar.putNextEntry(new JarEntry("fixture/ShutdownTestMod.class"));
+            jar.write(Files.readAllBytes(classesDirectory.resolve("fixture/ShutdownTestMod.class")));
+            jar.closeEntry();
+        }
+    }
+}
