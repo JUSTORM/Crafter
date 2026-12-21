@@ -3,10 +3,17 @@ package com.justorm.crafter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 
 /** Metadata declared by a Crafter mod JAR. */
-public record ModMetadata(String id, String name, String version, String entrypoint, Path file) {
+public record ModMetadata(
+        String id, String name, String version, String entrypoint, Path file, List<String> depends) {
+    public ModMetadata {
+        depends = List.copyOf(depends);
+    }
+
     public static ModMetadata read(Path jarPath, InputStream input) throws IOException {
         Properties properties = new Properties();
         properties.load(input);
@@ -22,7 +29,31 @@ public record ModMetadata(String id, String name, String version, String entrypo
         if (!entrypoint.matches("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*")) {
             throw new IOException("Invalid entrypoint class name: " + entrypoint);
         }
-        return new ModMetadata(id, name, version, entrypoint, jarPath);
+
+        List<String> depends = parseDependencies(id, properties.getProperty("depends", ""));
+        return new ModMetadata(id, name, version, entrypoint, jarPath, depends);
+    }
+
+    private static List<String> parseDependencies(String modId, String raw) throws IOException {
+        if (raw.isBlank()) {
+            return List.of();
+        }
+
+        List<String> dependencies = new ArrayList<>();
+        for (String item : raw.split(",")) {
+            String dependency = item.trim();
+            if (dependency.isEmpty() || !dependency.matches("[a-zA-Z0-9_-]+")) {
+                throw new IOException("Invalid dependency ID in mod " + modId + ": " + item);
+            }
+            if (dependency.equals(modId)) {
+                throw new IOException("Mod " + modId + " cannot depend on itself");
+            }
+            if (dependencies.contains(dependency)) {
+                throw new IOException("Duplicate dependency '" + dependency + "' in mod " + modId);
+            }
+            dependencies.add(dependency);
+        }
+        return List.copyOf(dependencies);
     }
 
     private static String required(Properties properties, String key) throws IOException {
