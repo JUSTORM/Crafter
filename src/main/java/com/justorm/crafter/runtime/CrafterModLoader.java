@@ -19,8 +19,7 @@ import java.util.logging.Logger;
 
 /** Loads and initializes mods that implement the Crafter API. */
 public final class CrafterModLoader {
-    private static final List<URLClassLoader> ACTIVE_CLASS_LOADERS = new CopyOnWriteArrayList<>();
-    private static final List<CrafterMod> ACTIVE_MODS = new CopyOnWriteArrayList<>();
+    private static final List<LoadedMod> ACTIVE_MODS = new CopyOnWriteArrayList<>();
 
     private CrafterModLoader() {
     }
@@ -81,8 +80,7 @@ public final class CrafterModLoader {
 
                 CrafterMod mod = (CrafterMod) entrypointClass.getDeclaredConstructor().newInstance();
                 mod.onInitialize(context);
-                ACTIVE_CLASS_LOADERS.add(classLoader);
-                ACTIVE_MODS.add(mod);
+                ACTIVE_MODS.add(new LoadedMod(mod, classLoader, context));
                 loaded.add(metadata.id());
                 logger.info("Initialized mod " + metadata.name() + " (" + metadata.id() + ")");
                 eventBus.post(new CrafterLifecycleEvent(
@@ -106,6 +104,36 @@ public final class CrafterModLoader {
                 CrafterLifecycleEvent.Phase.READY, null,
                 loaded.size() + " loaded, " + failed.size() + " failed"));
         return new Result(List.copyOf(loaded), List.copyOf(failed));
+    }
+
+
+    /**
+     * Shuts down initialized mods in reverse load order and releases their class loaders.
+     * This method is safe to call more than once.
+     */
+    public static synchronized void shutdown() {
+        for (int index = ACTIVE_MODS.size() - 1; index >= 0; index--) {
+            LoadedMod loadedMod = ACTIVE_MODS.get(index);
+            try {
+                loadedMod.mod().onShutdown(loadedMod.context());
+            } catch (Exception | LinkageError exception) {
+                loadedMod.context().logger().log(
+                        Level.SEVERE, "Could not shut down mod " + loadedMod.mod().getClass().getName(),
+                        exception);
+            } finally {
+                try {
+                    loadedMod.classLoader().close();
+                } catch (IOException exception) {
+                    loadedMod.context().logger().log(
+                            Level.WARNING, "Could not close class loader for "
+                                    + loadedMod.mod().getClass().getName(), exception);
+                }
+                ACTIVE_MODS.remove(loadedMod);
+            }
+        }
+    }
+
+    private record LoadedMod(CrafterMod mod, URLClassLoader classLoader, CrafterContext context) {
     }
 
     public record Result(List<String> loaded, List<String> failed) {
