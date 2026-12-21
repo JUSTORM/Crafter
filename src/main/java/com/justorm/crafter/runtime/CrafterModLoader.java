@@ -112,6 +112,12 @@ public final class CrafterModLoader {
      * This method is safe to call more than once.
      */
     public static synchronized void shutdown() {
+        if (ACTIVE_MODS.isEmpty()) {
+            return;
+        }
+        postToActiveMods(new CrafterLifecycleEvent(
+                CrafterLifecycleEvent.Phase.SHUTDOWN_STARTED, null, "Crafter is stopping"));
+
         for (int index = ACTIVE_MODS.size() - 1; index >= 0; index--) {
             LoadedMod loadedMod = ACTIVE_MODS.get(index);
             try {
@@ -121,6 +127,9 @@ public final class CrafterModLoader {
                         Level.SEVERE, "Could not shut down mod " + loadedMod.mod().getClass().getName(),
                         exception);
             } finally {
+                postToActiveMods(new CrafterLifecycleEvent(
+                        CrafterLifecycleEvent.Phase.MOD_SHUTDOWN,
+                        loadedMod.mod().getClass().getName(), "Mod shutdown callback finished"));
                 try {
                     loadedMod.classLoader().close();
                 } catch (IOException exception) {
@@ -129,6 +138,18 @@ public final class CrafterModLoader {
                                     + loadedMod.mod().getClass().getName(), exception);
                 }
                 ACTIVE_MODS.remove(loadedMod);
+            }
+        }
+        postToActiveMods(new CrafterLifecycleEvent(
+                CrafterLifecycleEvent.Phase.SHUTDOWN_COMPLETED, null, "All active mods stopped"));
+    }
+
+    private static void postToActiveMods(CrafterLifecycleEvent event) {
+        Set<CrafterEventBus> notified = new HashSet<>();
+        for (LoadedMod loadedMod : ACTIVE_MODS) {
+            CrafterEventBus eventBus = loadedMod.context().eventBus();
+            if (notified.add(eventBus)) {
+                eventBus.post(event);
             }
         }
     }
