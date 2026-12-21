@@ -1,0 +1,40 @@
+plugins {
+    id 'java'
+}
+
+group = 'com.justorm.crafter'
+version = '0.1.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+    withSourcesJar()
+}
+
+repositories {
+    mavenCentral()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+
+jar {
+    archiveBaseName = 'Crafter'
+    manifest {
+        attributes(
+            'Implementation-Title': 'Crafter',
+            'Implementation-Version': project.version,
+            'Main-Class': 'com.justorm.crafter.Crafter'
+        )
+    }
+}
+
+tasks.register('runCrafter', JavaExec) {
+    group = 'application'
+    description = 'Runs Crafter mod discovery against the local mods directory.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.justorm.crafter.Crafter'
+}
