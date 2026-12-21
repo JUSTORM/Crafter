@@ -8,4 +8,5 @@ public interface CrafterContext {
     Logger logger();
     String crafterVersion();
     Path modsDirectory();
+    CrafterEventBus eventBus();
 }
