@@ -6,32 +6,41 @@ Crafter is an experimental, version-aware mod-loading project. Its long-term goa
 
 ## Project status
 
-This repository currently contains the first standalone foundation:
+The current development milestone includes:
 
-- Java-based Crafter core.
-- Discovery and validation of `.jar` mod files.
-- A small public mod API.
+- Java-based Crafter core and JAR mod discovery.
+- Validation of Crafter mod metadata.
+- A graphical installer that detects the Minecraft Java game directory, lets the user choose an installed game version, and creates a Crafter profile in the official Minecraft Launcher.
+- A launcher bootstrap that delegates to the normal Minecraft client entry point.
 - Automated tests for mod discovery and metadata validation.
-- A GitHub Actions workflow that builds the project and publishes the JAR artifact.
 
-**Important:** this first milestone is not yet an in-game Minecraft loader. It does not inject into Minecraft, launch the game, or guarantee that Fabric, Forge, NeoForge, Quilt, or other mods can run unchanged. Those integrations require version-specific adapters and compatibility work.
+**Important:** the installer/profile is an early integration step, not a completed in-game mod loader. The profile currently starts Minecraft without loading mods. Fabric, Forge, NeoForge, Quilt, and other mod compatibility still require runtime injection and version-specific adapters. The installer itself is a Java application, but its goal is to install a profile so the game is started from the Minecraft Launcher rather than requiring the user to launch the game through a separate Java command.
 
 ## Requirements
 
 - JDK 21
 - Gradle 8.10.2 or compatible
+- Minecraft Java installed through the official Minecraft Launcher
 
 ## Build and test
 
     gradle clean test build
 
-The library JAR is generated in `build/libs/`.
+The installer JAR is generated at build/libs/Crafter-0.1.0.jar. Run it with Java 21 (or open it if your operating system associates JAR files with Java). The graphical installer creates a crafter-<minecraft-version> profile under the Minecraft game directory.
 
-GitHub Actions runs the same build and test tasks whenever changes are pushed to `main` or a pull request targets `main`.
+For development, run:
+
+    gradle runInstaller
+
+The mod-discovery command-line entry point remains available with:
+
+    gradle runCrafter
+
+GitHub Actions runs the build and tests whenever changes are pushed to main or a pull request targets main.
 
 ## Mod discovery
 
-Crafter scans a `mods/` directory for JAR files. A Crafter mod JAR must contain a root-level `crafter.mod.properties` file:
+Crafter scans a mods/ directory for JAR files. A Crafter mod JAR must contain a root-level crafter.mod.properties file:
 
     id=examplemod
     name=Example Mod
@@ -44,7 +53,7 @@ The entrypoint is reserved for the upcoming runtime integration. The current mil
 
 1. Core and mod metadata.
 2. Runtime and lifecycle API.
-3. Minecraft-version-specific launch integration.
+3. Minecraft-version-specific launch integration and actual mod loading.
 4. Compatibility adapters for existing mod-loader APIs.
 5. In-game configuration and diagnostics.
 
