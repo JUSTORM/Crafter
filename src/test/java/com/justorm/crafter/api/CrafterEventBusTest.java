@@ -1,7 +1,7 @@
 package com.justorm.crafter.api;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -42,7 +42,6 @@ class CrafterEventBusTest {
     @Test
     void postingUnobservedEventIsSafe() {
         CrafterEventBus bus = new CrafterEventBus();
-        assertFalse(bus.getClass().getName().isBlank());
-        bus.post(new TestEvent("no listeners"));
+        assertDoesNotThrow(() -> bus.post(new TestEvent("no listeners")));
     }
 }
