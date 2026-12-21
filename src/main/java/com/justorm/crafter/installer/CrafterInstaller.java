@@ -8,7 +8,6 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
-import java.util.List;
 import java.util.stream.Stream;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -21,9 +20,10 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.filechooser.FileSystemView;
 
-/** Graphical installer that adds a Crafter profile to the official Minecraft Launcher. */
+/** Graphical installer for the first supported Minecraft version. */
 public final class CrafterInstaller {
     private static final String CRAFTER_VERSION = "0.1.0";
+    private static final String TARGET_MINECRAFT_VERSION = "26.3";
     private final JFrame frame = new JFrame("Crafter Installer");
     private final JComboBox<String> versions = new JComboBox<>();
     private Path minecraftDirectory;
@@ -38,7 +38,7 @@ public final class CrafterInstaller {
         frame.add(heading, BorderLayout.NORTH);
 
         JPanel center = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 12));
-        center.add(new JLabel("Versión de Minecraft:"));
+        center.add(new JLabel("Versión compatible:"));
         versions.setPreferredSize(new Dimension(220, 28));
         center.add(versions);
         frame.add(center, BorderLayout.CENTER);
@@ -85,31 +85,23 @@ public final class CrafterInstaller {
 
     private void refreshVersions() {
         versions.removeAllItems();
-        Path directory = minecraftDirectory.resolve("versions");
-        if (Files.isDirectory(directory)) {
-            try (Stream<Path> paths = Files.list(directory)) {
-                paths.filter(Files::isDirectory)
-                        .filter(path -> !path.getFileName().toString().startsWith("crafter-"))
-                        .filter(path -> Files.isRegularFile(path.resolve(path.getFileName() + ".json")))
-                        .map(path -> path.getFileName().toString())
-                        .sorted(Comparator.naturalOrder())
-                        .forEach(versions::addItem);
-            } catch (IOException exception) {
-                showError("No se pudieron leer las versiones instaladas: " + exception.getMessage());
-            }
-        }
-        if (versions.getItemCount() == 0) {
-            versions.addItem("No hay versiones instaladas");
-            versions.setEnabled(false);
-        } else {
+        Path versionDirectory = minecraftDirectory.resolve("versions")
+                .resolve(TARGET_MINECRAFT_VERSION);
+        Path versionJson = versionDirectory.resolve(TARGET_MINECRAFT_VERSION + ".json");
+        if (Files.isDirectory(versionDirectory) && Files.isRegularFile(versionJson)) {
+            versions.addItem(TARGET_MINECRAFT_VERSION);
             versions.setEnabled(true);
+        } else {
+            versions.addItem("Minecraft " + TARGET_MINECRAFT_VERSION + " no está instalado");
+            versions.setEnabled(false);
         }
     }
 
     private void install() {
         String gameVersion = (String) versions.getSelectedItem();
-        if (gameVersion == null || !versions.isEnabled()) {
-            showError("Primero instala una versión de Minecraft Java desde el Launcher oficial.");
+        if (!TARGET_MINECRAFT_VERSION.equals(gameVersion) || !versions.isEnabled()) {
+            showError("Instala Minecraft Java " + TARGET_MINECRAFT_VERSION
+                    + " desde el Launcher oficial y vuelve a intentarlo.");
             return;
         }
         try {
@@ -120,7 +112,7 @@ public final class CrafterInstaller {
                 return;
             }
 
-            String profileId = "crafter-" + gameVersion;
+            String profileId = "crafter-" + TARGET_MINECRAFT_VERSION;
             String libraryRelativePath = "com/justorm/crafter/" + CRAFTER_VERSION
                     + "/Crafter-" + CRAFTER_VERSION + ".jar";
             Path library = minecraftDirectory.resolve("libraries").resolve(libraryRelativePath);
@@ -151,12 +143,14 @@ public final class CrafterInstaller {
                         }
                       ]
                     }
-                    """.formatted(profileId, gameVersion, CRAFTER_VERSION, libraryRelativePath, libraryUrl);
+                    """.formatted(profileId, TARGET_MINECRAFT_VERSION, CRAFTER_VERSION,
+                    libraryRelativePath, libraryUrl);
             Files.writeString(profileDirectory.resolve(profileId + ".json"), json);
             JOptionPane.showMessageDialog(frame,
                     "¡Crafter se instaló!\n\nAbre el Minecraft Launcher y selecciona el perfil "
-                            + profileId + ".\n\nEsta primera versión crea el perfil y arranca Minecraft; "
-                            + "la carga de mods todavía está en desarrollo.",
+                            + profileId + ".\n\nEsta compilación está preparada para Minecraft Java "
+                            + TARGET_MINECRAFT_VERSION + "; la integración de hooks y registros del juego "
+                            + "todavía está en desarrollo.",
                     "Instalación completada", JOptionPane.INFORMATION_MESSAGE);
         } catch (IOException | URISyntaxException exception) {
             showError("No se pudo instalar Crafter: " + exception.getMessage());
