@@ -35,9 +35,13 @@ class CrafterModLoaderTest {
             CrafterModLoader.shutdown();
 
             assertEquals("1", System.getProperty(property));
+            assertEquals(
+                    "READY,SHUTDOWN_STARTED,MOD_SHUTDOWN,SHUTDOWN_COMPLETED",
+                    System.getProperty("crafter.test.lifecycle.events"));
         } finally {
             CrafterModLoader.shutdown();
             System.clearProperty(property);
+            System.clearProperty("crafter.test.lifecycle.events");
         }
     }
 
@@ -48,10 +52,23 @@ class CrafterModLoaderTest {
         Files.writeString(sourceFile, """
                 package fixture;
                 import com.justorm.crafter.api.CrafterContext;
+                import com.justorm.crafter.api.CrafterLifecycleEvent;
                 import com.justorm.crafter.api.CrafterMod;
                 public final class ShutdownTestMod implements CrafterMod {
                     @Override
                     public void onInitialize(CrafterContext context) {
+                        context.eventBus().subscribe(CrafterLifecycleEvent.class, event -> {
+                            if (event.phase() == CrafterLifecycleEvent.Phase.READY
+                                    || event.phase() == CrafterLifecycleEvent.Phase.SHUTDOWN_STARTED
+                                    || event.phase() == CrafterLifecycleEvent.Phase.MOD_SHUTDOWN
+                                    || event.phase() == CrafterLifecycleEvent.Phase.SHUTDOWN_COMPLETED) {
+                                String key = "crafter.test.lifecycle.events";
+                                String previous = System.getProperty(key, "");
+                                System.setProperty(key, previous.isEmpty()
+                                        ? event.phase().name()
+                                        : previous + "," + event.phase().name());
+                            }
+                        });
                     }
                     @Override
                     public void onShutdown(CrafterContext context) {
