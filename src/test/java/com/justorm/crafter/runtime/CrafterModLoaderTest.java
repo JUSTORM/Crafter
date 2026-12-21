@@ -36,7 +36,7 @@ class CrafterModLoaderTest {
 
             assertEquals("1", System.getProperty(property));
             assertEquals(
-                    "DISCOVERY_STARTED,READY,SHUTDOWN_STARTED,MOD_SHUTDOWN,SHUTDOWN_COMPLETED",
+                    "READY,SHUTDOWN_STARTED,MOD_SHUTDOWN,SHUTDOWN_COMPLETED",
                     System.getProperty("crafter.test.lifecycle.events"));
         } finally {
             CrafterModLoader.shutdown();
@@ -58,8 +58,7 @@ class CrafterModLoaderTest {
                     @Override
                     public void onInitialize(CrafterContext context) {
                         context.eventBus().subscribe(CrafterLifecycleEvent.class, event -> {
-                            if (event.phase() == CrafterLifecycleEvent.Phase.DISCOVERY_STARTED
-                                    || event.phase() == CrafterLifecycleEvent.Phase.READY
+                            if (event.phase() == CrafterLifecycleEvent.Phase.READY
                                     || event.phase() == CrafterLifecycleEvent.Phase.SHUTDOWN_STARTED
                                     || event.phase() == CrafterLifecycleEvent.Phase.MOD_SHUTDOWN
                                     || event.phase() == CrafterLifecycleEvent.Phase.SHUTDOWN_COMPLETED) {
