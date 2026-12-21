@@ -1,50 +1,55 @@
 # Crafter
 
-**A new Minecraft Java ModLoader**
+**Un ModLoader experimental para Minecraft Java**
 
-Crafter is an experimental, version-aware mod-loading project. Its long-term goal is to provide one place for mods and compatibility layers across Minecraft Java mod-loader ecosystems.
+Crafter busca ofrecer una plataforma propia para cargar mods de Minecraft Java, con una API estable y futuras capas de compatibilidad con otros ecosistemas.
 
-## Current implementation
+## Implementado actualmente
 
-- Java 21 core and JAR mod discovery.
-- Validation of Crafter mod metadata.
-- Public Crafter API: `CrafterMod` and `CrafterContext`.
-- Runtime initialization of Crafter API mods before the Minecraft client starts.
-- Isolated class loader per mod, duplicate mod-ID detection, and per-mod error reporting.
-- Graphical installer that creates a Crafter profile in the official Minecraft Launcher.
-- Automated Gradle build and tests through GitHub Actions.
+- Núcleo Java 21 y detección de mods `.jar`.
+- Validación de metadatos `crafter.mod.properties`.
+- API pública con `CrafterMod`, `CrafterContext` y `CrafterEventBus`.
+- Inicialización de mods Crafter antes de iniciar el cliente de Minecraft.
+- Un classloader aislado por mod, detección de IDs duplicados e informes de errores individuales.
+- Eventos de ciclo de vida: mods descubiertos, mod inicializado, mod fallido y runtime listo.
+- Instalador gráfico inicial que crea un perfil Crafter en el Launcher oficial.
+- Compilación y pruebas automatizadas con GitHub Actions.
 
-**Compatibility status:** this is the first executable Crafter mod runtime, not yet a complete in-game modding API. Crafter mods can currently run Java initialization code, but there are not yet Minecraft gameplay hooks, registries, event buses, rendering hooks, or mappings. Existing Fabric, Forge, NeoForge, and Quilt mods are not compatible yet; each ecosystem needs a dedicated adapter and version-specific integration.
+## Compatibilidad actual
 
-## Requirements
+Esta versión es una primera base ejecutable, todavía no un ModLoader completo dentro del juego. Los mods que usan la API propia de Crafter pueden ejecutar su inicialización Java. Aún faltan hooks de Minecraft, registros de bloques/ítems, eventos de juego, renderizado, mappings e integración por versión.
 
-- JDK 21
-- Gradle 8.10.2 or compatible
-- Minecraft Java installed through the official Minecraft Launcher
+Los mods existentes de Fabric, Forge, NeoForge y Quilt todavía **no son compatibles**. Cada plataforma necesita un adaptador propio y una integración específica para cada versión de Minecraft. No se promete compatibilidad universal automática.
 
-## Build and test
+## Requisitos
+
+- JDK 21.
+- Gradle 8.10.2 o compatible.
+- Minecraft Java instalado mediante el Launcher oficial.
+
+## Compilar y probar
 
     gradle clean test build
 
-The installer JAR is generated at `build/libs/Crafter-0.1.0.jar`. Run it with Java 21 (or open it if your operating system associates JAR files with Java). The installer creates a `crafter-<minecraft-version>` profile under the Minecraft game directory.
+El JAR del instalador se genera en `build/libs/Crafter-0.1.0.jar`.
 
-For development:
+Para desarrollo:
 
     gradle runInstaller
     gradle runCrafter
 
-GitHub Actions builds and tests changes pushed to `main` and pull requests targeting `main`.
+GitHub Actions compila y ejecuta las pruebas al recibir cambios en `main` y en pull requests.
 
-## Creating a Crafter mod
+## Crear un mod para Crafter
 
-Create a JAR containing a root-level `crafter.mod.properties` file:
+El JAR del mod debe incluir un archivo `crafter.mod.properties` en su raíz:
 
     id=examplemod
     name=Example Mod
     version=1.0.0
     entrypoint=com.example.ExampleMod
 
-The entrypoint class must have a public no-argument constructor and implement `com.justorm.crafter.api.CrafterMod`:
+La clase de entrada debe tener un constructor público sin argumentos e implementar `com.justorm.crafter.api.CrafterMod`:
 
     package com.example;
 
@@ -54,17 +59,22 @@ The entrypoint class must have a public no-argument constructor and implement `c
     public final class ExampleMod implements CrafterMod {
         @Override
         public void onInitialize(CrafterContext context) {
-            context.logger().info("ExampleMod initialized!");
+            context.logger().info("¡ExampleMod inicializado!");
+            context.eventBus().subscribe(
+                com.justorm.crafter.api.CrafterLifecycleEvent.class,
+                event -> context.logger().info("Crafter: " + event.phase())
+            );
         }
     }
 
-Put the JAR in the Minecraft `mods/` directory. Crafter will discover it, create its class loader, and call `onInitialize` before handing control to the Minecraft client. The current API exposes the Crafter version, mods directory, and logger through `CrafterContext`.
+Coloca el JAR en la carpeta `mods/` de Minecraft. Crafter buscará sus metadatos, creará su classloader y llamará a `onInitialize` antes de iniciar el cliente. El contexto ofrece el logger, la versión de Crafter, la carpeta de mods y el bus de eventos.
 
-## Next engineering milestones
+## Próximas etapas
 
-1. Add Minecraft-version-specific game hooks and a stable event/lifecycle API.
-2. Add registries and safe client/server initialization phases.
-3. Add version adapters and compatibility bridges for existing mod-loader APIs.
-4. Add in-game configuration and diagnostics.
+1. Integrar hooks reales del juego para cada versión de Minecraft.
+2. Añadir registros de bloques, objetos, entidades y pantallas.
+3. Implementar adaptadores para Fabric, Forge, NeoForge y Quilt.
+4. Completar el instalador, selector de versiones y traducciones de su interfaz.
+5. Añadir configuración y diagnóstico dentro del juego.
 
-Crafter is experimental. Back up worlds before testing development builds.
+Crafter sigue en desarrollo. Haz copias de seguridad de tus mundos antes de probar compilaciones experimentales.
