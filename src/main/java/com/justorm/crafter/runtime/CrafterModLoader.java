@@ -27,7 +27,22 @@ public final class CrafterModLoader {
         List<String> loaded = new ArrayList<>();
         List<String> failed = new ArrayList<>();
         Set<String> ids = new HashSet<>();
-        CrafterContext context = new CrafterContext(crafterVersion, modsDirectory, logger);
+        CrafterContext context = new CrafterContext() {
+            @Override
+            public Logger logger() {
+                return logger;
+            }
+
+            @Override
+            public String crafterVersion() {
+                return crafterVersion;
+            }
+
+            @Override
+            public Path modsDirectory() {
+                return modsDirectory;
+            }
+        };
 
         for (ModMetadata metadata : discovered) {
             if (!ids.add(metadata.id())) {
