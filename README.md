@@ -21,12 +21,12 @@ Crafter busca ofrecer una plataforma propia para cargar mods de Minecraft Java, 
 - Un classloader aislado por mod, detección de IDs duplicados e informes de errores individuales.
 - Eventos de ciclo de vida: mods descubiertos, mod inicializado, mod fallido y runtime listo.
 - Bus de eventos síncrono y seguro para uso entre hilos, con suscripciones a clases, superclases e interfaces; las notificaciones respetan el orden de suscripción.
-- Instalador gráfico experimental que prepara un perfil Crafter para Minecraft Java 26.3.
+- Integración inicial con Fabric para Minecraft Java 26.3.\n- Botón pixelado de Crafter en el menú principal, junto a los iconos de Accesibilidad, Idioma y Amigos.\n- Pantalla real «Lista de mods» con búsqueda, filtros, paginación y activación/desactivación persistente de mods del jugador.\n- Instalador gráfico experimental que prepara un perfil Crafter para Minecraft Java 26.3.
 - Compilación y pruebas automatizadas con GitHub Actions usando Java 25 y Gradle 9.1.0.
 
 ## Estado real de compatibilidad
 
-Esta versión **todavía no es un ModLoader jugable dentro de Minecraft**. El núcleo Java puede descubrir e inicializar mods que implementen la API propia de Crafter, pero aún faltan hooks reales del juego, registros de bloques/ítems/entidades, eventos de juego, renderizado y una integración de classpath/arranque probada de extremo a extremo con el Launcher oficial.
+La integración visual inicial para Fabric 26.3 ya está añadida al código: el botón del menú principal abre una pantalla de lista de mods conectada a `ModListManager`. La compilación de GitHub Actions y una prueba dentro del cliente real siguen siendo necesarias antes de considerar esta integración verificada. El núcleo propio todavía no ofrece todos los hooks de juego, registros de bloques/ítems/entidades ni compatibilidad con mods de otros modloaders.
 
 El instalador y el perfil de lanzamiento siguen siendo experimentales y no deben considerarse verificados hasta probar una instalación limpia con Minecraft 26.3.
 
@@ -42,7 +42,7 @@ Los mods existentes de Fabric, Forge, NeoForge y Quilt todavía **no son compati
 
     gradle clean test build
 
-El JAR del instalador se genera en `build/libs/Crafter-0.1.0.jar`.
+El JAR de Fabric se genera en `build/libs/Crafter-0.1.1.jar`.
 
 Para desarrollo:
 
@@ -91,7 +91,7 @@ Crafter emite `SHUTDOWN_STARTED`, llama a `onShutdown` en orden inverso, publica
 
 1. Corregir y verificar el arranque desde el Launcher oficial en Minecraft 26.3.
 2. Integrar hooks reales del juego.
-3. Implementar el adaptador visual de Minecraft 26.3 que conecte `CrafterModListScreen.Canvas` con `Screen`, entrada y renderizado del cliente; el controlador visual y su lógica ya están en el núcleo.
+3. Probar en el cliente Minecraft 26.3 el botón del menú principal y la pantalla de lista de mods añadidos para Fabric.
 4. Añadir registros de bloques, objetos, entidades y pantallas.
 4. Implementar adaptadores para Fabric, Forge, NeoForge y Quilt.
 5. Completar el instalador, selector de idiomas y diagnóstico dentro del juego.
