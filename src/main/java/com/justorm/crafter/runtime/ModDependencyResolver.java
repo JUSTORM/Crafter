@@ -33,22 +33,7 @@ public final class ModDependencyResolver {
             }
         }
 
-        boolean changed;
-        do {
-            changed = false;
-            for (ModMetadata mod : byId.values()) {
-                if (rejected.containsKey(mod.id())) {
-                    continue;
-                }
-                for (String dependency : mod.depends()) {
-                    if (rejected.containsKey(dependency)) {
-                        rejected.put(mod.id(), "Dependency '" + dependency + "' is unavailable");
-                        changed = true;
-                        break;
-                    }
-                }
-            }
-        } while (changed);
+        propagateRejected(byId, rejected);
 
         Map<String, Integer> remaining = new HashMap<>();
         Map<String, List<String>> dependents = new HashMap<>();
@@ -84,9 +69,25 @@ public final class ModDependencyResolver {
                 rejected.put(mod.id(), "Dependency cycle detected or dependency is part of a cycle");
             }
         }
+        propagateRejected(byId, rejected);
+
+        List<ModMetadata> blocked = new ArrayList<>();
+        for (ModMetadata mod : byId.values()) {
+            if (rejected.containsKey(mod.id())) {
+                blocked.add(mod);
+            }
+        }
+        blocked.addAll(duplicates);
+
+        return new Resolution(List.copyOf(ordered), List.copyOf(blocked), Map.copyOf(rejected));
+    }
+
+    private static void propagateRejected(
+            Map<String, ModMetadata> mods, Map<String, String> rejected) {
+        boolean changed;
         do {
             changed = false;
-            for (ModMetadata mod : byId.values()) {
+            for (ModMetadata mod : mods.values()) {
                 if (rejected.containsKey(mod.id())) {
                     continue;
                 }
@@ -99,21 +100,6 @@ public final class ModDependencyResolver {
                 }
             }
         } while (changed);
-
-        for (ModMetadata duplicate : duplicates) {
-            rejected.put(duplicate.id(), "Duplicate mod ID");
-        }
-
-        List<ModMetadata> blocked = discovered.stream()
-                .filter(mod -> rejected.containsKey(mod.id()) && byId.get(mod.id()) != mod)
-                .toList();
-        List<ModMetadata> primaryBlocked = byId.values().stream()
-                .filter(mod -> rejected.containsKey(mod.id()))
-                .toList();
-        List<ModMetadata> allBlocked = new ArrayList<>(primaryBlocked);
-        allBlocked.addAll(blocked);
-
-        return new Resolution(List.copyOf(ordered), List.copyOf(allBlocked), Map.copyOf(rejected));
     }
 
     public record Resolution(
