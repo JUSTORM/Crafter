@@ -34,11 +34,56 @@ class ModDiscoveryTest {
         assertEquals("Example Mod", discovered.getFirst().name());
         assertEquals("1.2.3", discovered.getFirst().version());
         assertEquals("example.ExampleMod", discovered.getFirst().entrypoint());
+        assertTrue(discovered.getFirst().depends().isEmpty());
+    }
+
+    @Test
+    void readsCommaSeparatedDependencies() throws IOException {
+        Path mods = Files.createDirectory(temporaryDirectory.resolve("dependencies"));
+        createJar(mods.resolve("example.jar"), """
+                id=example
+                name=Example Mod
+                version=1.2.3
+                entrypoint=example.ExampleMod
+                depends= core, library-api
+                """);
+
+        List<ModMetadata> discovered = ModDiscovery.discover(mods);
+
+        assertEquals(List.of("core", "library-api"), discovered.getFirst().depends());
+    }
+
+    @Test
+    void skipsModWithInvalidDependencyId() throws IOException {
+        Path mods = Files.createDirectory(temporaryDirectory.resolve("invalid-dependency"));
+        createJar(mods.resolve("example.jar"), """
+                id=example
+                name=Example Mod
+                version=1.2.3
+                entrypoint=example.ExampleMod
+                depends=valid, not valid
+                """);
+
+        assertTrue(ModDiscovery.discover(mods).isEmpty());
+    }
+
+    @Test
+    void skipsModThatDependsOnItself() throws IOException {
+        Path mods = Files.createDirectory(temporaryDirectory.resolve("self-dependency"));
+        createJar(mods.resolve("example.jar"), """
+                id=example
+                name=Example Mod
+                version=1.2.3
+                entrypoint=example.ExampleMod
+                depends=example
+                """);
+
+        assertTrue(ModDiscovery.discover(mods).isEmpty());
     }
 
     @Test
     void ignoresJarWithoutCrafterMetadata() throws IOException {
-        Path mods = Files.createDirectory(temporaryDirectory.resolve("mods"));
+        Path mods = Files.createDirectory(temporaryDirectory.resolve("other"));
         createJar(mods.resolve("other-loader-mod.jar"), null);
 
         assertTrue(ModDiscovery.discover(mods).isEmpty());
@@ -46,7 +91,7 @@ class ModDiscoveryTest {
 
     @Test
     void skipsJarWithInvalidMetadataAndContinuesScanning() throws IOException {
-        Path mods = Files.createDirectory(temporaryDirectory.resolve("mods"));
+        Path mods = Files.createDirectory(temporaryDirectory.resolve("invalid"));
         createJar(mods.resolve("a-invalid.jar"), "id=bad id\nname=Broken\nversion=1\nentrypoint=broken.Main\n");
         createJar(mods.resolve("b-valid.jar"), "id=good\nname=Good\nversion=1\nentrypoint=good.Main\n");
 
@@ -58,9 +103,9 @@ class ModDiscoveryTest {
 
     @Test
     void skipsJarWithInvalidEntrypointClassName() throws IOException {
-        Path mods = Files.createDirectory(temporaryDirectory.resolve("mods"));
+        Path mods = Files.createDirectory(temporaryDirectory.resolve("invalid-entrypoint"));
         createJar(mods.resolve("invalid-entrypoint.jar"),
-                "id=broken\\nname=Broken\\nversion=1\\nentrypoint=not a class name\\n");
+                "id=broken\nname=Broken\nversion=1\nentrypoint=not a class name\n");
 
         assertTrue(ModDiscovery.discover(mods).isEmpty());
     }
