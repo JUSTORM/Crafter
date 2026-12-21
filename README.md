@@ -91,7 +91,8 @@ Crafter emite `SHUTDOWN_STARTED`, llama a `onShutdown` en orden inverso, publica
 
 1. Corregir y verificar el arranque desde el Launcher oficial en Minecraft 26.3.
 2. Integrar hooks reales del juego.
-3. Añadir registros de bloques, objetos, entidades y pantallas.
+3. Implementar el adaptador visual de Minecraft 26.3 que conecte `CrafterModListScreen.Canvas` con `Screen`, entrada y renderizado del cliente; el controlador visual y su lógica ya están en el núcleo.
+4. Añadir registros de bloques, objetos, entidades y pantallas.
 4. Implementar adaptadores para Fabric, Forge, NeoForge y Quilt.
 5. Completar el instalador, selector de idiomas y diagnóstico dentro del juego.
 6. Adaptar y probar la integración para Minecraft Java 26.4.
