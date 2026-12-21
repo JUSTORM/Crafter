@@ -9,8 +9,9 @@ Crafter is an experimental, version-aware mod-loading project. Its long-term goa
 This repository currently contains the first standalone foundation:
 
 - Java-based Crafter core.
-- Discovery and validation of .jar mod files.
+- Discovery and validation of `.jar` mod files.
 - A small public mod API.
+- Automated tests for mod discovery and metadata validation.
 - A GitHub Actions workflow that builds the project and publishes the JAR artifact.
 
 **Important:** this first milestone is not yet an in-game Minecraft loader. It does not inject into Minecraft, launch the game, or guarantee that Fabric, Forge, NeoForge, Quilt, or other mods can run unchanged. Those integrations require version-specific adapters and compatibility work.
@@ -20,15 +21,17 @@ This repository currently contains the first standalone foundation:
 - JDK 21
 - Gradle 8.10.2 or compatible
 
-## Build
+## Build and test
 
-    gradle build
+    gradle clean test build
 
-The library JAR is generated in build/libs/.
+The library JAR is generated in `build/libs/`.
+
+GitHub Actions runs the same build and test tasks whenever changes are pushed to `main` or a pull request targets `main`.
 
 ## Mod discovery
 
-Crafter scans a mods/ directory for JAR files. A Crafter mod JAR must contain a root-level crafter.mod.properties file:
+Crafter scans a `mods/` directory for JAR files. A Crafter mod JAR must contain a root-level `crafter.mod.properties` file:
 
     id=examplemod
     name=Example Mod
