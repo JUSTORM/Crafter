@@ -89,6 +89,8 @@ public final class CrafterInstaller {
         if (Files.isDirectory(directory)) {
             try (Stream<Path> paths = Files.list(directory)) {
                 paths.filter(Files::isDirectory)
+                        .filter(path -> !path.getFileName().toString().startsWith("crafter-"))
+                        .filter(path -> Files.isRegularFile(path.resolve(path.getFileName() + ".json")))
                         .map(path -> path.getFileName().toString())
                         .sorted(Comparator.naturalOrder())
                         .forEach(versions::addItem);
