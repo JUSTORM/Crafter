@@ -34,8 +34,18 @@ public final class CrafterBootstrap {
                 new Thread(CrafterModLoader::shutdown, "Crafter-Mod-Shutdown"));
 
         try {
-            Class<?> minecraftMain = Class.forName("net.minecraft.client.main.Main");
-            Method main = minecraftMain.getMethod("main", String[].class);
+            // The Crafter profile inherits Fabric's official runtime profile. Fabric Loader
+            // is used only as the compatibility backend for Fabric mods; Crafter itself is
+            // still launched as this standalone bootstrap and is not installed as a mod.
+            Class<?> clientMain;
+            try {
+                clientMain = Class.forName("net.fabricmc.loader.impl.launch.knot.KnotClient");
+                LOGGER.info("Fabric compatibility backend detected. Starting through Fabric Loader.");
+            } catch (ClassNotFoundException noFabricBackend) {
+                clientMain = Class.forName("net.minecraft.client.main.Main");
+                LOGGER.info("No Fabric backend found. Starting vanilla Minecraft runtime.");
+            }
+            Method main = clientMain.getMethod("main", String[].class);
             main.invoke(null, (Object) args);
         } catch (InvocationTargetException exception) {
             throw exception.getCause();
