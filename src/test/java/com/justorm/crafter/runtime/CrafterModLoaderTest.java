@@ -65,7 +65,7 @@ class CrafterModLoaderTest {
         }
     }
 
-    private void createTestModJar(Path jarPath) throws IOException {
+    private void createTestModJar(Path jarPath) throws Exception {
         createModJar(jarPath, "ShutdownTestMod", """
                 @Override
                 public void onInitialize(CrafterContext context) {
@@ -91,7 +91,7 @@ class CrafterModLoaderTest {
                 """);
     }
 
-    private void createFailingInitModJar(Path jarPath) throws IOException {
+    private void createFailingInitModJar(Path jarPath) throws Exception {
         createModJar(jarPath, "FailingInitMod", """
                 @Override
                 public void onInitialize(CrafterContext context) {
