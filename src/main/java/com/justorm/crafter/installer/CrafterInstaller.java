@@ -22,7 +22,7 @@ import javax.swing.filechooser.FileSystemView;
 
 /** Graphical installer for the first supported Minecraft version. */
 public final class CrafterInstaller {
-    private static final String CRAFTER_VERSION = "0.1.0";
+    private static final String CRAFTER_VERSION = "0.2.0";
     private static final String TARGET_MINECRAFT_VERSION = "26.3";
     private final JFrame frame = new JFrame("Crafter Installer");
     private final JComboBox<String> versions = new JComboBox<>();
@@ -108,7 +108,7 @@ public final class CrafterInstaller {
             Path sourceJar = Path.of(CrafterInstaller.class.getProtectionDomain()
                     .getCodeSource().getLocation().toURI());
             if (!Files.isRegularFile(sourceJar) || !sourceJar.getFileName().toString().endsWith(".jar")) {
-                showError("Ejecuta el instalador desde el archivo Crafter-0.1.0.jar compilado.");
+                showError("Ejecuta el instalador desde el archivo Crafter-0.2.0.jar compilado.");
                 return;
             }
 
