@@ -90,3 +90,6 @@ Coloca el JAR en la carpeta `mods/`. El núcleo detecta sus metadatos, resuelve 
 6. Adaptar Minecraft Java 26.4 después de estabilizar 26.3.
 
 Crafter sigue en desarrollo. No se debe considerar compatible un mod hasta que haya sido cargado y probado realmente.
+
+
+The Fabric bridge uses the original Crafter leather-and-metal logo texture at `fabric-bridge/src/main/resources/assets/crafter_fabric_bridge/textures/gui/crafter_logo.png` for its main-menu shortcut.
