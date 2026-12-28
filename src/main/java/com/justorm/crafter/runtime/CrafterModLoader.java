@@ -187,10 +187,6 @@ public final class CrafterModLoader {
             hooks.fire(new CrafterHooks.Event(CrafterHooks.Point.GAME_STOPPING, null,
                     "Minecraft is stopping"));
         }
-        List<CrafterHooks> shutdownHooks = ACTIVE_MODS.stream()
-                .map(loadedMod -> loadedMod.context().hooks()).distinct().toList();
-        shutdownHooks.forEach(hooks -> hooks.fire(new CrafterHooks.Event(
-                CrafterHooks.Point.GAME_STOPPING, null, "Crafter is stopping")));
         List<CrafterEventBus> shutdownBuses = ACTIVE_MODS.stream()
                 .map(loadedMod -> loadedMod.context().eventBus()).distinct().toList();
         postToActiveMods(new CrafterLifecycleEvent(
