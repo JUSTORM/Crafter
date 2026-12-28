@@ -14,7 +14,8 @@ import net.minecraft.network.chat.Component;
 
 /** Actual Minecraft 26.3 screen backed by Crafter's persistent mod-list manager. */
 public final class CrafterModListMinecraftScreen extends Screen {
-    private static final int ROWS_PER_PAGE = 7;
+    private static final int MAX_ROWS_PER_PAGE = 7;
+    private static final int ROW_HEIGHT = 29;
 
     private final Screen previousScreen;
     private ModListManager manager;
@@ -22,11 +23,17 @@ public final class CrafterModListMinecraftScreen extends Screen {
     private Button filterButton;
     private Button previousPageButton;
     private Button nextPageButton;
+    private Button closeButton;
     private final List<Button> modButtons = new ArrayList<>();
     private ModListManager.Filter filter = ModListManager.Filter.TODOS;
     private String search = "";
     private String status = "";
     private int page;
+    private int pageCount = 1;
+    private int rowsPerPage = MAX_ROWS_PER_PAGE;
+    private int contentLeft;
+    private int contentWidth;
+    private int listTop;
 
     public CrafterModListMinecraftScreen(Screen previousScreen) {
         super(Component.literal("Lista de mods"));
@@ -40,9 +47,18 @@ public final class CrafterModListMinecraftScreen extends Screen {
 
     @Override
     protected void init() {
-        int center = width / 2;
-        searchBox = new EditBox(font, center - 210, 58, 250, 20,
-                Component.literal("Buscar mods..."));
+        int panelWidth = Math.max(240, Math.min(470, width - 16));
+        contentLeft = (width - panelWidth) / 2 + 18;
+        contentWidth = panelWidth - 36;
+        listTop = 96;
+        rowsPerPage = Math.max(1, Math.min(MAX_ROWS_PER_PAGE, (height - 190) / ROW_HEIGHT));
+
+        int gap = 8;
+        int searchWidth = Math.max(100, (contentWidth - gap) * 3 / 5);
+        int filterWidth = contentWidth - searchWidth - gap;
+
+        searchBox = new EditBox(font, contentLeft, 58, searchWidth, 20,
+                Component.literal("Buscar mods"));
         searchBox.setHint(Component.literal("Buscar mods..."));
         searchBox.setValue(search);
         searchBox.setResponder(value -> {
@@ -58,31 +74,34 @@ public final class CrafterModListMinecraftScreen extends Screen {
             page = 0;
             filterButton.setMessage(filterLabel());
             refreshModButtons();
-        }).bounds(center + 50, 58, 160, 20).build());
+        }).bounds(contentLeft + searchWidth + gap, 58, filterWidth, 20).build());
 
-        addRenderableWidget(Button.builder(Component.literal("Cerrar"), button -> onClose())
-                .bounds(center - 100, height - 34, 200, 20).build());
-
+        int footerY = height - 34;
+        int navWidth = Math.min(104, Math.max(72, (contentWidth - 12) / 3));
         previousPageButton = addRenderableWidget(Button.builder(Component.literal("< Anterior"), button -> {
             page = Math.max(0, page - 1);
             refreshModButtons();
-        }).bounds(center - 210, height - 34, 100, 20).build());
+        }).bounds(contentLeft, footerY, navWidth, 20).build());
 
         nextPageButton = addRenderableWidget(Button.builder(Component.literal("Siguiente >"), button -> {
-            page++;
+            page = Math.min(pageCount - 1, page + 1);
             refreshModButtons();
-        }).bounds(center + 110, height - 34, 100, 20).build());
+        }).bounds(contentLeft + contentWidth - navWidth, footerY, navWidth, 20).build());
+
+        int closeWidth = Math.max(70, contentWidth - (navWidth * 2) - 12);
+        closeButton = addRenderableWidget(Button.builder(Component.literal("Cerrar"), button -> onClose())
+                .bounds(contentLeft + (contentWidth - closeWidth) / 2, footerY, closeWidth, 20).build());
 
         refreshModButtons();
     }
 
     private Component filterLabel() {
         String label = switch (filter) {
-            case TODOS -> "Filtro: Todos los mods";
-            case ACTIVOS -> "Filtro: Mods activos";
-            case DESACTIVADOS -> "Filtro: Mods desactivados";
+            case TODOS -> "Todos";
+            case ACTIVOS -> "Activos";
+            case DESACTIVADOS -> "Desactivados";
         };
-        return Component.literal(label);
+        return Component.literal("Filtro: " + label);
     }
 
     private void refreshModButtons() {
@@ -92,21 +111,22 @@ public final class CrafterModListMinecraftScreen extends Screen {
         modButtons.clear();
 
         if (manager == null) {
+            pageCount = 1;
+            updateNavigation();
             return;
         }
 
         List<ModListManager.Entry> entries = manager.list(search, filter);
-        int pages = Math.max(1, (entries.size() + ROWS_PER_PAGE - 1) / ROWS_PER_PAGE);
-        page = Math.min(page, pages - 1);
-        int first = page * ROWS_PER_PAGE;
-        int last = Math.min(entries.size(), first + ROWS_PER_PAGE);
-        int center = width / 2;
+        pageCount = Math.max(1, (entries.size() + rowsPerPage - 1) / rowsPerPage);
+        page = Math.min(page, pageCount - 1);
+        int first = page * rowsPerPage;
+        int last = Math.min(entries.size(), first + rowsPerPage);
 
         for (int index = first; index < last; index++) {
             ModListManager.Entry entry = entries.get(index);
             ModMetadata metadata = entry.metadata();
             String action = entry.enabled() ? "Desactivar" : "Activar";
-            String label = metadata.name() + "  v" + metadata.version() + "  [" + action + "]";
+            String label = metadata.name() + "  v" + metadata.version() + "   [" + action + "]";
             int row = index - first;
             Button button = Button.builder(Component.literal(label), pressed -> {
                 try {
@@ -114,37 +134,60 @@ public final class CrafterModListMinecraftScreen extends Screen {
                     status = metadata.name() + (manager.isEnabled(metadata.id())
                             ? " activado." : " desactivado.");
                 } catch (IOException exception) {
-                    status = "No se pudo guardar el estado: " + exception.getMessage();
+                    status = "No se pudo guardar: " + exception.getMessage();
+                } catch (IllegalArgumentException exception) {
+                    status = exception.getMessage();
                 }
                 refreshModButtons();
-            }).bounds(center - 210, 94 + row * 30, 420, 24).build();
+            }).bounds(contentLeft, listTop + row * ROW_HEIGHT, contentWidth, 24).build();
             modButtons.add(addRenderableWidget(button));
         }
 
-        previousPageButton.active = page > 0;
-        nextPageButton.active = page + 1 < pages;
         if (entries.isEmpty()) {
-            status = search.isBlank() ? "No hay mods compatibles en la carpeta mods."
-                    : "No se encontraron mods.";
+            status = search.isBlank()
+                    ? "No hay mods Crafter compatibles en la carpeta mods."
+                    : "No se encontraron mods para esa búsqueda.";
+        } else if (status.startsWith("No hay mods") || status.startsWith("No se encontraron mods")) {
+            status = "";
+        }
+
+        updateNavigation();
+    }
+
+    private void updateNavigation() {
+        if (previousPageButton != null) {
+            previousPageButton.active = page > 0;
+        }
+        if (nextPageButton != null) {
+            nextPageButton.active = page + 1 < pageCount;
         }
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        int left = Math.max(8, (width - 470) / 2);
-        int right = Math.min(width - 8, left + 470);
-        // Draw the translucent panel first so it stays behind every interactive widget.
+        int panelWidth = Math.max(240, Math.min(470, width - 16));
+        int left = (width - panelWidth) / 2;
+        int right = left + panelWidth;
+
+        // Translucent panel is drawn before the widgets so controls remain crisp and clickable.
         graphics.fill(left, 12, right, height - 10, 0xB8000000);
+        graphics.fill(left + 1, 12, right - 1, 13, 0x55FFFFFF);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+
         graphics.centeredText(font, title, width / 2, 25, 0xFFFFFFFF);
-        graphics.text(font, "Buscar mods", width / 2 - 210, 44, 0xFFFFFFFF);
-        graphics.text(font, "Pulsa un mod para activarlo o desactivarlo. El archivo .jar se conserva.",
-                width / 2 - 210, height - 52, 0xFFDDDDDD);
-        if (!status.isBlank()) {
-            graphics.centeredText(font, Component.literal(status), width / 2, height - 66, 0xFFFFD56A);
-        }
+        graphics.text(font, "Buscar mods", contentLeft, 44, 0xFFFFFFFF);
+        graphics.text(font, "Selecciona un mod para cambiar su estado.", contentLeft, 84, 0xFFDDDDDD);
+        graphics.text(font, "Los archivos .jar no se eliminan.", contentLeft, height - 52, 0xFFBDBDBD);
+
         if (manager != null && manager.list(search, filter).isEmpty()) {
-            graphics.centeredText(font, Component.literal("No hay resultados"), width / 2, 135, 0xFFFFFFFF);
+            graphics.centeredText(font, Component.literal("No hay resultados"), width / 2, 137, 0xFFFFFFFF);
+        }
+        if (pageCount > 1) {
+            graphics.centeredText(font, Component.literal("Página " + (page + 1) + " de " + pageCount),
+                    width / 2, height - 66, 0xFFDDDDDD);
+        }
+        if (!status.isBlank()) {
+            graphics.centeredText(font, Component.literal(status), width / 2, height - 78, 0xFFFFD56A);
         }
     }
 
