@@ -46,15 +46,34 @@ class ModListManagerTest {
         assertThrows(IllegalArgumentException.class, () -> manager.setEnabled("crafter", false));
     }
 
+    @Test
+    void activeCrafterDependentPreventsDisablingItsRequiredModButCanBeDisabledFirst() throws Exception {
+        Path mods = Files.createDirectory(temporaryDirectory.resolve("dependency-mods"));
+        createJar(mods.resolve("library.jar"), "library", "Library", "");
+        createJar(mods.resolve("dependent.jar"), "dependent", "Dependent Mod", "depends=library");
+
+        ModListManager manager = ModListManager.open(mods);
+        assertThrows(IllegalArgumentException.class, () -> manager.setEnabled("library", false));
+
+        manager.setEnabled("dependent", false);
+        manager.setEnabled("library", false);
+        assertFalse(manager.isEnabled("library"));
+    }
+
     private static void createJar(Path path) throws IOException {
+        createJar(path, "example", "Example Mod", "");
+    }
+
+    private static void createJar(Path path, String id, String name, String extraMetadata) throws IOException {
         try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(path))) {
             jar.putNextEntry(new JarEntry(ModDiscovery.METADATA_FILE));
             jar.write("""
-                    id=example
-                    name=Example Mod
+                    id=%s
+                    name=%s
                     version=1.0.0
                     entrypoint=example.Main
-                    """.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    %s
+                    """.formatted(id, name, extraMetadata).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             jar.closeEntry();
         }
     }
