@@ -35,5 +35,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Crafter-Standalone-0.2.0
-          path: build/libs/Crafter-0.2.0.jar
+          path: |
+            build/libs/Crafter-0.2.0.jar
+            fabric-bridge/build/libs/Crafter-Fabric-Bridge-0.2.0.jar
           if-no-files-found: error
