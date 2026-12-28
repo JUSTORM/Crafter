@@ -99,7 +99,7 @@ class FabricModActivationManagerTest {
     void dependentCanBeDisabledEvenWhenItsRequiredModIsNotInstalled() throws Exception {
         Path mods = Files.createDirectory(temporaryDirectory.resolve("mods"));
         createFabricJar(mods.resolve("dependent.jar"), "dependent", "Dependent Mod", "1.0.0",
-                "\"depends\": { \"library\": \"*\" }");
+                "\"depends\": { \"missing-library\": \"*\" }");
 
         FabricModActivationManager manager = FabricModActivationManager.open(temporaryDirectory);
         manager.setEnabled("dependent", false);
