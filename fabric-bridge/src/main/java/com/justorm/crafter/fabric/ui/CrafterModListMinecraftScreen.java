@@ -40,7 +40,7 @@ public final class CrafterModListMinecraftScreen extends Screen {
         super(Component.literal("Lista de mods"));
         this.previousScreen = previousScreen;
         try {
-            this.manager = ModListManager.open(Path.of("mods"));
+            this.manager = ModListManager.open(net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("mods"));
         } catch (IOException exception) {
             this.status = "No se pudo leer la carpeta mods: " + exception.getMessage();
         }
@@ -51,8 +51,8 @@ public final class CrafterModListMinecraftScreen extends Screen {
         int panelWidth = Math.max(240, Math.min(470, width - 16));
         contentLeft = (width - panelWidth) / 2 + 18;
         contentWidth = panelWidth - 36;
-        listTop = 96;
-        rowsPerPage = Math.max(1, Math.min(MAX_ROWS_PER_PAGE, (height - 190) / ROW_HEIGHT));
+        listTop = 126;
+        rowsPerPage = Math.max(1, Math.min(MAX_ROWS_PER_PAGE, (height - 220) / ROW_HEIGHT));
 
         int gap = 8;
         int searchWidth = Math.max(100, (contentWidth - gap) * 3 / 5);
@@ -124,7 +124,7 @@ public final class CrafterModListMinecraftScreen extends Screen {
                                         .contains(search.toLowerCase(java.util.Locale.ROOT)))
                         .toList();
 
-        int total = crafterMods.size() + fabricMods.size();
+        int total = 2 + crafterMods.size() + fabricMods.size();
         pageCount = Math.max(1, (total + rowsPerPage - 1) / rowsPerPage);
         page = Math.min(page, pageCount - 1);
         int first = page * rowsPerPage;
@@ -132,8 +132,18 @@ public final class CrafterModListMinecraftScreen extends Screen {
 
         for (int index = first; index < last; index++) {
             int row = index - first;
-            if (index < crafterMods.size()) {
-                ModListManager.Entry entry = crafterMods.get(index);
+            if (index == 0) {
+                Button systemButton = Button.builder(Component.literal("Minecraft 26.3  [Sistema]"), pressed -> {
+                    status = "Minecraft Java 26.3 es el juego base de este perfil.";
+                }).bounds(contentLeft, listTop + row * ROW_HEIGHT, contentWidth, 24).build();
+                modButtons.add(addRenderableWidget(systemButton));
+            } else if (index == 1) {
+                Button systemButton = Button.builder(Component.literal("Crafter 0.2.0  [ModLoader]"), pressed -> {
+                    status = "Crafter es el ModLoader independiente. El puente solo integra su interfaz con Fabric.";
+                }).bounds(contentLeft, listTop + row * ROW_HEIGHT, contentWidth, 24).build();
+                modButtons.add(addRenderableWidget(systemButton));
+            } else if (index - 2 < crafterMods.size()) {
+                ModListManager.Entry entry = crafterMods.get(index - 2);
                 ModMetadata metadata = entry.metadata();
                 String action = entry.enabled() ? "Desactivar" : "Activar";
                 String label = metadata.name() + "  v" + metadata.version() + "   [" + action + "]";
@@ -141,7 +151,7 @@ public final class CrafterModListMinecraftScreen extends Screen {
                     try {
                         manager.setEnabled(metadata.id(), !manager.isEnabled(metadata.id()));
                         status = metadata.name() + (manager.isEnabled(metadata.id())
-                                ? " activado." : " desactivado.");
+                                ? " activado. Se aplicará al reiniciar." : " desactivado. Se aplicará al reiniciar.");
                     } catch (IOException exception) {
                         status = "No se pudo guardar: " + exception.getMessage();
                     } catch (IllegalArgumentException exception) {
@@ -151,17 +161,17 @@ public final class CrafterModListMinecraftScreen extends Screen {
                 }).bounds(contentLeft, listTop + row * ROW_HEIGHT, contentWidth, 24).build();
                 modButtons.add(addRenderableWidget(button));
             } else {
-                FabricModCatalog.Entry mod = fabricMods.get(index - crafterMods.size());
+                FabricModCatalog.Entry mod = fabricMods.get(index - 2 - crafterMods.size());
                 String label = mod.name() + "  v" + mod.version() + "   [Fabric]";
                 Button rowButton = Button.builder(Component.literal(label), pressed -> {
-                    status = "Fabric Loader administra este mod; los cambios requieren editar el perfil y reiniciar.";
+                    status = "Fabric Loader administra este mod; esta lista lo muestra sin alterar su ciclo de vida.";
                 }).bounds(contentLeft, listTop + row * ROW_HEIGHT, contentWidth, 24).build();
                 rowButton.active = false;
                 modButtons.add(addRenderableWidget(rowButton));
             }
         }
 
-        if (total == 0) {
+        if (total == 2) {
             status = search.isBlank()
                     ? "No se encontraron mods cargados por Fabric ni mods Crafter."
                     : "No se encontraron mods para esa búsqueda.";
@@ -194,11 +204,11 @@ public final class CrafterModListMinecraftScreen extends Screen {
 
         graphics.centeredText(font, title, width / 2, 25, 0xFFFFFFFF);
         graphics.text(font, "Buscar mods", contentLeft, 44, 0xFFFFFFFF);
-        graphics.text(font, "Mods Crafter y mods cargados por Fabric.", contentLeft, 84, 0xFFDDDDDD);
-        graphics.text(font, "Los mods [Fabric] los administra Fabric Loader.", contentLeft, 96, 0xFFBDBDBD);
+        graphics.text(font, "Minecraft, Crafter y mods cargados por Fabric.", contentLeft, 84, 0xFFDDDDDD);
+        graphics.text(font, "Los mods [Fabric] se muestran en modo de solo lectura.", contentLeft, 96, 0xFFBDBDBD);
         graphics.text(font, "Los archivos .jar no se eliminan.", contentLeft, height - 52, 0xFFBDBDBD);
 
-        if (manager != null && manager.list(search, filter).isEmpty()) {
+        if (manager != null && manager.list(search, filter).isEmpty()\n                && FabricModCatalog.loadedMods().stream().noneMatch(mod -> filter != ModListManager.Filter.DESACTIVADOS\n                        && (search.isBlank() || mod.name().toLowerCase(java.util.Locale.ROOT).contains(search.toLowerCase(java.util.Locale.ROOT))\n                                || mod.id().toLowerCase(java.util.Locale.ROOT).contains(search.toLowerCase(java.util.Locale.ROOT))))) {
             graphics.centeredText(font, Component.literal("No hay resultados"), width / 2, 137, 0xFFFFFFFF);
         }
         if (pageCount > 1) {
