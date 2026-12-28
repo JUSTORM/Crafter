@@ -1,6 +1,7 @@
 package com.justorm.crafter.launch;
 
 import com.justorm.crafter.Crafter;
+import com.justorm.crafter.FabricModActivationManager;
 import com.justorm.crafter.runtime.CrafterModLoader;
 import com.justorm.crafter.api.CrafterHooks;
 import java.lang.reflect.InvocationTargetException;
@@ -25,6 +26,8 @@ public final class CrafterBootstrap {
         LOGGER.info("Crafter " + Crafter.VERSION + " starting.");
         LOGGER.info("Minecraft game directory: " + gameDirectory.toAbsolutePath().normalize());
         LOGGER.info("Crafter mods directory: " + modsDirectory);
+        Path fabricRuntimeMods = FabricModActivationManager.prepareForLaunch(gameDirectory, LOGGER);
+        LOGGER.info("Fabric compatibility mods directory: " + fabricRuntimeMods);
 
         CrafterModLoader.Result result = CrafterModLoader.load(
                 modsDirectory, Crafter.VERSION, LOGGER);
