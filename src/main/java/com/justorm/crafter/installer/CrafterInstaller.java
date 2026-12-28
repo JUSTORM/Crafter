@@ -188,7 +188,8 @@ public final class CrafterInstaller {
                     "Crafter se instaló correctamente.\n\n"
                             + "Perfil: " + CRAFTER_PROFILE_ID + "\n"
                             + "Minecraft: " + TARGET_MINECRAFT_VERSION + "\n"
-                            + "Compatibilidad Fabric: Loader " + FABRIC_LOADER_VERSION + "\n\n"
+                            + "Compatibilidad Fabric: Loader " + FABRIC_LOADER_VERSION + "\n"
+                            + "Puente de interfaz y Fabric API instalados en mods.\n\n"
                             + "Abre el Launcher oficial y selecciona el perfil Crafter.",
                     "Instalación completada", JOptionPane.INFORMATION_MESSAGE);
         } catch (InterruptedException exception) {
