@@ -19,7 +19,7 @@ El proyecto está dividido conceptualmente en:
 - **Crafter Core:** API, descubrimiento de mods, resolución de dependencias, ciclo de vida y lista de mods.
 - **Adaptadores de compatibilidad:** módulos separados que se añadirán para cargar ecosistemas como Fabric.
 
-El build principal ya no aplica Fabric Loom, no declara Fabric Loader ni Fabric API como dependencias y no genera un `fabric.mod.json`. Los archivos de la antigua interfaz experimental ubicada en `src/client` quedan fuera del build independiente y **no forman parte del ModLoader ejecutable**.
+El build principal no aplica Fabric Loom, no declara Fabric Loader ni Fabric API como dependencias de compilación y no genera un `fabric.mod.json`. Crafter sigue siendo una aplicación/bootstrap independiente. Para ejecutar mods Fabric, el instalador descarga el perfil oficial de Fabric Loader como runtime de compatibilidad y crea un perfil Crafter que hereda de él. Así, Fabric Loader funciona como backend de compatibilidad, no como identidad de Crafter ni como mod de Minecraft. Los archivos de la antigua interfaz experimental ubicada en `src/client` quedan fuera del build independiente y **no forman parte del ModLoader ejecutable**.
 
 ## Estado real
 
@@ -32,9 +32,11 @@ Implementado en el núcleo:
 - API `CrafterMod`, `CrafterContext` y `CrafterEventBus`.
 - Eventos de ciclo de vida y cierre ordenado.
 - Pantalla de lista de mods independiente en el código Java.
-- Instalador experimental y perfil de lanzamiento inicial.
+- Instalador de escritorio que obtiene el perfil de Fabric Loader 0.20.1 desde Fabric Meta, lo instala como perfil padre y crea un perfil Crafter independiente.
+- Bootstrap que resuelve la carpeta `mods` desde el argumento `--gameDir` del Launcher.
+- En el perfil Crafter, el bootstrap detecta el runtime Fabric heredado y delega el arranque del cliente a KnotClient para que Fabric Loader procese los mods Fabric.
 
-Todavía **no está implementada la compatibilidad real con mods Fabric**. Tampoco están conectados los registros de bloques, ítems, entidades, pantallas ni los hooks necesarios para que los mods interactúen con Minecraft. El antiguo botón dentro del menú de Minecraft dependía de Fabric y no debe presentarse como una función del ModLoader independiente.
+La ruta de arranque del perfil Crafter ya está preparada para usar Fabric Loader como backend y que este procese mods Fabric. Sin embargo, la instalación limpia y la carga de mods concretos aún deben verificarse en un cliente real de Minecraft 26.3. Crafter todavía no tiene una API propia equivalente a Fabric para registrar bloques, ítems, entidades y pantallas. El antiguo botón dentro del menú dependía de Fabric y no debe presentarse como una función del ModLoader independiente.
 
 El siguiente trabajo técnico es construir el runtime de Minecraft y una capa de compatibilidad Fabric separada, verificando la carga de mods reales antes de anunciar soporte.
 
@@ -77,10 +79,10 @@ Coloca el JAR en la carpeta `mods/`. El núcleo detecta sus metadatos, resuelve 
 
 ## Próximas etapas
 
-1. Completar el bootstrap y el lanzamiento reproducible de Minecraft Java 26.3.
-2. Definir e implementar la capa de compatibilidad Fabric como módulo separado.
-3. Probar mods Fabric reales y sus dependencias en el cliente.
-4. Integrar la lista de mods y sus controles en el runtime propio de Crafter.
+1. Verificar el perfil Crafter y el backend Fabric en una instalación limpia de Minecraft Java 26.3.
+2. Probar mods Fabric reales y sus dependencias dentro del cliente.
+3. Integrar la lista de mods de Crafter con los mods que el backend Fabric haya cargado, sin convertir Crafter en un mod.
+4. Desarrollar la API propia de Crafter y los hooks de juego.
 5. Considerar otros modloaders si la comunidad lo solicita.
 6. Adaptar Minecraft Java 26.4 después de estabilizar 26.3.
 
