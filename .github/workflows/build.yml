@@ -28,12 +28,12 @@ jobs:
         with:
           gradle-version: "9.9.4"
 
-      - name: Build Crafter Fabric 26.3
-        run: gradle clean build
+      - name: Test and build standalone Crafter
+        run: gradle clean test build
 
-      - name: Upload Fabric JAR
+      - name: Upload Crafter installer and bootstrap
         uses: actions/upload-artifact@v4
         with:
-          name: Crafter-Fabric-26.3-0.1.1
-          path: build/libs/Crafter-0.1.1.jar
+          name: Crafter-Standalone-0.2.0
+          path: build/libs/Crafter-0.2.0.jar
           if-no-files-found: error
