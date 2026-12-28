@@ -77,8 +77,43 @@ class FabricModActivationManagerTest {
                 () -> manager.setEnabled("crafter_fabric_bridge", false));
     }
 
+    @Test
+    void activeFabricDependentPreventsDisablingItsRequiredModButCanBeDisabledFirst() throws Exception {
+        Path mods = Files.createDirectory(temporaryDirectory.resolve("mods-with-dependencies"));
+        createFabricJar(mods.resolve("library.jar"), "library", "Library", "1.0.0");
+        createFabricJar(mods.resolve("dependent.jar"), "dependent", "Dependent Mod", "1.0.0",
+                "\\"depends\\": { \\"library\\": \\"*\\" }");
+
+        FabricModActivationManager manager = FabricModActivationManager.open(temporaryDirectory);
+        assertThrows(IllegalArgumentException.class, () -> manager.setEnabled("library", false));
+
+        // The mod that needs the library can always be disabled itself.
+        manager.setEnabled("dependent", false);
+        manager.setEnabled("library", false);
+        assertFalse(FabricModActivationManager.open(temporaryDirectory)
+                .list("", ModListManager.Filter.ACTIVOS).stream()
+                .anyMatch(entry -> entry.id().equals("library")));
+    }
+
+    @Test
+    void dependentCanBeDisabledEvenWhenItsRequiredModIsNotInstalled() throws Exception {
+        Path mods = Files.createDirectory(temporaryDirectory.resolve("mods-with-missing-dependency"));
+        createFabricJar(mods.resolve("dependent.jar"), "dependent", "Dependent Mod", "1.0.0",
+                "\\"depends\\": { \\"missing-library\\": \\"*\\" }");
+
+        FabricModActivationManager manager = FabricModActivationManager.open(temporaryDirectory);
+        manager.setEnabled("dependent", false);
+        assertFalse(manager.list("", ModListManager.Filter.ACTIVOS).stream()
+                .anyMatch(entry -> entry.id().equals("dependent")));
+    }
+
     private static void createFabricJar(Path path, String id, String name, String version)
             throws Exception {
+        createFabricJar(path, id, name, version, "");
+    }
+
+    private static void createFabricJar(Path path, String id, String name, String version,
+            String extraMetadata) throws Exception {
         try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(path))) {
             jar.putNextEntry(new JarEntry("fabric.mod.json"));
             String metadata = """
@@ -86,9 +121,10 @@ class FabricModActivationManagerTest {
                       "schemaVersion": 1,
                       "id": "%s",
                       "version": "%s",
-                      "name": "%s"
+                      "name": "%s",
+                      %s
                     }
-                    """.formatted(id, version, name);
+                    """.formatted(id, version, name, extraMetadata);
             jar.write(metadata.getBytes(StandardCharsets.UTF_8));
             jar.closeEntry();
         }
