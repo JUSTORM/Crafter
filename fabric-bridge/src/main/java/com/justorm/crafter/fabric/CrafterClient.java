@@ -10,10 +10,13 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 /** Client integration for the Crafter main-menu shortcut. */
 public final class CrafterClient implements ClientModInitializer {
     private static final int ICON_GAP = 4;
+    private static final ResourceLocation CRAFTER_LOGO = ResourceLocation.fromNamespaceAndPath(
+            "crafter_fabric_bridge", "textures/gui/crafter_logo.png");
     private static boolean gameReadyNotified;
 
     @Override
@@ -68,34 +71,8 @@ public final class CrafterClient implements ClientModInitializer {
         int size = Math.min(width, height);
         int left = x + (width - size) / 2;
         int top = y + (height - size) / 2;
-
-        // Pixel-art leather inventory plate with a metal frame and nine slots.
-        graphics.fill(left + 1, top + 1, left + size - 1, top + size - 1, 0xFF292521);
-        graphics.fill(left + 2, top + 2, left + size - 2, top + size - 2, 0xFF8B633D);
-        graphics.fill(left + 3, top + 3, left + size - 3, top + size - 3, 0xFFB77A43);
-        graphics.fill(left + 3, top + 2, left + size - 3, top + 4, 0xFFC1B7A2);
-        graphics.fill(left + 3, top + size - 4, left + size - 3, top + size - 2, 0xFF494640);
-        graphics.fill(left + 2, top + 4, left + 4, top + size - 4, 0xFF77736B);
-        graphics.fill(left + size - 4, top + 4, left + size - 2, top + size - 4, 0xFF77736B);
-
-        int slot = Math.max(2, (size - 10) / 3);
-        int gridSize = slot * 3;
-        int startX = left + (size - gridSize) / 2;
-        int startY = top + (size - gridSize) / 2;
-        for (int row = 0; row < 3; row++) {
-            for (int column = 0; column < 3; column++) {
-                int slotX = startX + column * slot;
-                int slotY = startY + row * slot;
-                graphics.fill(slotX, slotY, slotX + slot, slotY + slot, 0xFF393A38);
-                if (slot > 2) {
-                    graphics.fill(slotX + 1, slotY + 1, slotX + slot - 1, slotY + slot - 1, 0xFF242524);
-                }
-            }
-        }
-
-        graphics.fill(left + 2, top + 2, left + 4, top + 4, 0xFFD5C8AE);
-        graphics.fill(left + size - 4, top + 2, left + size - 2, top + 4, 0xFFD5C8AE);
-        graphics.fill(left + 2, top + size - 4, left + 4, top + size - 2, 0xFFD5C8AE);
-        graphics.fill(left + size - 4, top + size - 4, left + size - 2, top + size - 2, 0xFFD5C8AE);
+        // Exact Crafter logo supplied by JUSTORM, scaled to the vanilla button.
+        graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+                CRAFTER_LOGO, left, top, 0.0F, 0.0F, size, size, 64, 64);
     }
 }
