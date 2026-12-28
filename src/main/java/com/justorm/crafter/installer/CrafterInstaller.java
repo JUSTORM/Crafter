@@ -28,6 +28,7 @@ public final class CrafterInstaller {
     private static final String CRAFTER_VERSION = "0.2.0";
     private static final String TARGET_MINECRAFT_VERSION = "26.3";
     private static final String FABRIC_LOADER_VERSION = "0.20.1";
+    private static final String FABRIC_API_VERSION = "0.170.0+26.3";
     private static final String FABRIC_PROFILE_ID =
             "fabric-loader-" + FABRIC_LOADER_VERSION + "-" + TARGET_MINECRAFT_VERSION;
     private static final String CRAFTER_PROFILE_ID = "crafter-" + TARGET_MINECRAFT_VERSION;
@@ -122,6 +123,14 @@ public final class CrafterInstaller {
                 return;
             }
 
+            Path bridgeJar = sourceJar.resolveSibling(
+                    "Crafter-Fabric-Bridge-" + CRAFTER_VERSION + ".jar");
+            if (!Files.isRegularFile(bridgeJar)) {
+                showError("Falta Crafter-Fabric-Bridge-" + CRAFTER_VERSION
+                        + ".jar. Descarga los dos archivos de la misma versión y colócalos juntos.");
+                return;
+            }
+
             String fabricProfile = downloadFabricProfile();
             Path versionsDirectory = minecraftDirectory.resolve("versions");
             Path fabricDirectory = versionsDirectory.resolve(FABRIC_PROFILE_ID);
@@ -138,6 +147,14 @@ public final class CrafterInstaller {
             Path library = minecraftDirectory.resolve("libraries").resolve(libraryRelativePath);
             Files.createDirectories(library.getParent());
             Files.copy(sourceJar, library, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+
+            // This small Fabric bridge is the only Fabric mod in the installation.
+            // Crafter's core remains a separate library and launcher bootstrap.
+            Path modsDirectory = minecraftDirectory.resolve("mods");
+            Files.createDirectories(modsDirectory);
+            Files.copy(bridgeJar, modsDirectory.resolve(bridgeJar.getFileName()),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            downloadFabricApi(modsDirectory);
 
             String libraryUrl = "https://github.com/JUSTORM/Crafter/releases/download/v"
                     + CRAFTER_VERSION + "/Crafter-" + CRAFTER_VERSION + ".jar";
@@ -180,6 +197,27 @@ public final class CrafterInstaller {
         } catch (IOException | URISyntaxException exception) {
             showError("No se pudo instalar Crafter: " + exception.getMessage());
         }
+    }
+
+    private void downloadFabricApi(Path modsDirectory) throws IOException, InterruptedException {
+        String fileName = "fabric-api-" + FABRIC_API_VERSION + ".jar";
+        String url = "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/"
+                + FABRIC_API_VERSION + "/" + fileName;
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                .header("User-Agent", "Crafter-ModLoader/" + CRAFTER_VERSION)
+                .GET()
+                .build();
+        HttpResponse<byte[]> response = HttpClient.newHttpClient().send(
+                request, HttpResponse.BodyHandlers.ofByteArray());
+        if (response.statusCode() != 200) {
+            throw new IOException("No se pudo descargar Fabric API " + FABRIC_API_VERSION
+                    + " (HTTP " + response.statusCode() + ").");
+        }
+        byte[] jar = response.body();
+        if (jar.length < 4 || jar[0] != 'P' || jar[1] != 'K') {
+            throw new IOException("La descarga de Fabric API no parece ser un archivo JAR válido.");
+        }
+        Files.write(modsDirectory.resolve(fileName), jar);
     }
 
     private String downloadFabricProfile() throws IOException, InterruptedException {
