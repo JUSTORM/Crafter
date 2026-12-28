@@ -7,7 +7,10 @@ import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.logging.Logger;
 
-/** Launcher entry point: initializes Crafter mods, then starts vanilla Minecraft. */
+/**
+ * Standalone Minecraft profile entry point. Resolves the game directory supplied by
+ * the launcher so Crafter always reads the correct instance's mods folder.
+ */
 public final class CrafterBootstrap {
     private static final Logger LOGGER = Logger.getLogger("Crafter");
 
@@ -15,10 +18,16 @@ public final class CrafterBootstrap {
     }
 
     public static void main(String[] args) throws Throwable {
-        Path modsDirectory = Path.of("mods");
+        Path gameDirectory = gameDirectory(args);
+        Path modsDirectory = gameDirectory.resolve("mods").toAbsolutePath().normalize();
+
         LOGGER.info("Crafter " + Crafter.VERSION + " starting.");
-        CrafterModLoader.Result result = CrafterModLoader.load(modsDirectory, Crafter.VERSION, LOGGER);
-        LOGGER.info("Crafter mod initialization finished: " + result.loadedCount()
+        LOGGER.info("Minecraft game directory: " + gameDirectory.toAbsolutePath().normalize());
+        LOGGER.info("Crafter mods directory: " + modsDirectory);
+
+        CrafterModLoader.Result result = CrafterModLoader.load(
+                modsDirectory, Crafter.VERSION, LOGGER);
+        LOGGER.info("Crafter native-mod initialization finished: " + result.loadedCount()
                 + " loaded, " + result.failedCount() + " failed.");
 
         Runtime.getRuntime().addShutdownHook(
@@ -32,8 +41,26 @@ public final class CrafterBootstrap {
             throw exception.getCause();
         } catch (ClassNotFoundException exception) {
             throw new IllegalStateException(
-                    "Minecraft main class was not found. Start this profile through the official Minecraft Launcher.",
+                    "Minecraft main class was not found. Launch this profile through the Minecraft Launcher "
+                            + "so the inherited Minecraft libraries are placed on the classpath.",
+                    exception);
+        } catch (NoSuchMethodException exception) {
+            throw new IllegalStateException(
+                    "The Minecraft client entry point is incompatible with this Crafter bootstrap.",
                     exception);
         }
+    }
+
+    static Path gameDirectory(String[] args) {
+        for (int index = 0; index < args.length; index++) {
+            String argument = args[index];
+            if ("--gameDir".equals(argument) && index + 1 < args.length) {
+                return Path.of(args[index + 1]);
+            }
+            if (argument.startsWith("--gameDir=")) {
+                return Path.of(argument.substring("--gameDir=".length()));
+            }
+        }
+        return Path.of(System.getProperty("user.dir", "."));
     }
 }
