@@ -29,6 +29,8 @@ public final class FabricModActivationManager {
     private static final Pattern ID = Pattern.compile("\\\"id\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"");
     private static final Pattern NAME = Pattern.compile("\\\"name\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"");
     private static final Pattern VERSION = Pattern.compile("\\\"version\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"");
+    private static final Pattern DEPENDS = Pattern.compile("\\\"depends\\\"\\s*:\\s*\\{([^}]*)\\}");
+    private static final Pattern DEPENDENCY_ID = Pattern.compile("\\\"([^\\\"]+)\\\"\\s*:");
     private static final Set<String> PROTECTED_IDS = Set.of(
             "minecraft", "java", "fabricloader", "fabric-api", "crafter_fabric_bridge");
 
@@ -89,6 +91,18 @@ public final class FabricModActivationManager {
                 .orElseThrow(() -> new IllegalArgumentException("No se encontró el mod Fabric: " + modId));
         if (!entry.canToggle()) {
             throw new IllegalArgumentException("Este componente es necesario para que Crafter funcione.");
+        }
+        if (!enabled) {
+            List<String> dependents = list("", ModListManager.Filter.ACTIVOS).stream()
+                    .filter(other -> !other.id().equals(modId) && other.depends().contains(modId))
+                    .map(Entry::name)
+                    .sorted(String.CASE_INSENSITIVE_ORDER)
+                    .toList();
+            if (!dependents.isEmpty()) {
+                throw new IllegalArgumentException("No puedes desactivar " + entry.name()
+                        + " porque " + String.join(", ", dependents)
+                        + " necesita este mod. Desactiva primero el mod dependiente.");
+            }
         }
         if (enabled) {
             disabledIds.remove(modId);
@@ -160,8 +174,16 @@ public final class FabricModActivationManager {
             String name = capture(NAME, json);
             String version = capture(VERSION, json);
             boolean canToggle = !PROTECTED_IDS.contains(id);
+            List<String> depends = new ArrayList<>();
+            Matcher dependsMatcher = DEPENDS.matcher(json);
+            if (dependsMatcher.find()) {
+                Matcher dependencyMatcher = DEPENDENCY_ID.matcher(dependsMatcher.group(1));
+                while (dependencyMatcher.find()) {
+                    depends.add(dependencyMatcher.group(1));
+                }
+            }
             return new Entry(id, name == null ? id : name, version == null ? "?" : version,
-                    jarPath.getFileName().toString(), !disabledIds.contains(id), canToggle);
+                    jarPath.getFileName().toString(), !disabledIds.contains(id), canToggle, depends);
         } catch (IOException | RuntimeException ignored) {
             return null;
         }
