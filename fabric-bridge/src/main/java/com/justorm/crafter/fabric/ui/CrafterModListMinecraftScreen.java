@@ -2,7 +2,7 @@ package com.justorm.crafter.fabric.ui;
 
 import com.justorm.crafter.ModListManager;
 import com.justorm.crafter.ModMetadata;
-import com.justorm.crafter.fabric.FabricModCatalog;
+import com.justorm.crafter.FabricModActivationManager;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -20,6 +20,7 @@ public final class CrafterModListMinecraftScreen extends Screen {
 
     private final Screen previousScreen;
     private ModListManager manager;
+    private FabricModActivationManager fabricManager;
     private EditBox searchBox;
     private Button filterButton;
     private Button previousPageButton;
@@ -40,7 +41,9 @@ public final class CrafterModListMinecraftScreen extends Screen {
         super(Component.literal("Lista de mods"));
         this.previousScreen = previousScreen;
         try {
-            this.manager = ModListManager.open(net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("mods"));
+            Path gameDirectory = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir();
+            this.manager = ModListManager.open(gameDirectory.resolve("mods"));
+            this.fabricManager = FabricModActivationManager.open(gameDirectory);
         } catch (IOException exception) {
             this.status = "No se pudo leer la carpeta mods: " + exception.getMessage();
         }
@@ -113,16 +116,13 @@ public final class CrafterModListMinecraftScreen extends Screen {
 
         List<ModListManager.Entry> crafterMods = manager == null
                 ? List.of() : manager.list(search, filter);
-        List<FabricModCatalog.Entry> fabricMods = filter == ModListManager.Filter.DESACTIVADOS
-                ? List.of()
-                : FabricModCatalog.loadedMods().stream()
-                        .filter(mod -> !mod.id().equals("crafter"))
-                        .filter(mod -> search.isBlank()
-                                || mod.name().toLowerCase(java.util.Locale.ROOT)
-                                        .contains(search.toLowerCase(java.util.Locale.ROOT))
-                                || mod.id().toLowerCase(java.util.Locale.ROOT)
-                                        .contains(search.toLowerCase(java.util.Locale.ROOT)))
-                        .toList();
+        List<FabricModActivationManager.Entry> fabricMods;
+        try {
+            fabricMods = fabricManager == null ? List.of() : fabricManager.list(search, filter);
+        } catch (IOException exception) {
+            fabricMods = List.of();
+            status = "No se pudieron leer los mods Fabric: " + exception.getMessage();
+        }
 
         int total = 2 + crafterMods.size() + fabricMods.size();
         pageCount = Math.max(1, (total + rowsPerPage - 1) / rowsPerPage);
@@ -161,12 +161,25 @@ public final class CrafterModListMinecraftScreen extends Screen {
                 }).bounds(contentLeft, listTop + row * ROW_HEIGHT, contentWidth, 24).build();
                 modButtons.add(addRenderableWidget(button));
             } else {
-                FabricModCatalog.Entry mod = fabricMods.get(index - 2 - crafterMods.size());
-                String label = mod.name() + "  v" + mod.version() + "   [Fabric]";
+                FabricModActivationManager.Entry mod = fabricMods.get(index - 2 - crafterMods.size());
+                String action = mod.canToggle() ? (mod.enabled() ? "Desactivar" : "Activar") : "Sistema";
+                String label = mod.name() + "  v" + mod.version() + "   [" + action + "]";
                 Button rowButton = Button.builder(Component.literal(label), pressed -> {
-                    status = "Fabric Loader administra este mod; esta lista lo muestra sin alterar su ciclo de vida.";
+                    if (!mod.canToggle()) {
+                        status = "Este componente es necesario para que Crafter funcione.";
+                        return;
+                    }
+                    try {
+                        fabricManager.setEnabled(mod.id(), !mod.enabled());
+                        status = mod.name() + (mod.enabled()
+                                ? " se desactivará al reiniciar Minecraft."
+                                : " se activará al reiniciar Minecraft.");
+                    } catch (IOException | IllegalArgumentException exception) {
+                        status = "No se pudo cambiar el estado: " + exception.getMessage();
+                    }
+                    refreshModButtons();
                 }).bounds(contentLeft, listTop + row * ROW_HEIGHT, contentWidth, 24).build();
-                rowButton.active = false;
+                rowButton.active = mod.canToggle();
                 modButtons.add(addRenderableWidget(rowButton));
             }
         }
@@ -205,16 +218,16 @@ public final class CrafterModListMinecraftScreen extends Screen {
         graphics.centeredText(font, title, width / 2, 25, 0xFFFFFFFF);
         graphics.text(font, "Buscar mods", contentLeft, 44, 0xFFFFFFFF);
         graphics.text(font, "Minecraft, Crafter y mods cargados por Fabric.", contentLeft, 84, 0xFFDDDDDD);
-        graphics.text(font, "Los mods [Fabric] se muestran en modo de solo lectura.", contentLeft, 96, 0xFFBDBDBD);
+        graphics.text(font, "Los cambios de mods Fabric se aplican al reiniciar.", contentLeft, 96, 0xFFBDBDBD);
         graphics.text(font, "Los archivos .jar no se eliminan.", contentLeft, height - 52, 0xFFBDBDBD);
 
-        boolean hasMatchingFabricMod = FabricModCatalog.loadedMods().stream()
-                .filter(mod -> filter != ModListManager.Filter.DESACTIVADOS)
-                .anyMatch(mod -> search.isBlank()
-                        || mod.name().toLowerCase(java.util.Locale.ROOT)
-                                .contains(search.toLowerCase(java.util.Locale.ROOT))
-                        || mod.id().toLowerCase(java.util.Locale.ROOT)
-                                .contains(search.toLowerCase(java.util.Locale.ROOT)));
+        boolean hasMatchingFabricMod = false;
+        try {
+            hasMatchingFabricMod = fabricManager != null
+                    && !fabricManager.list(search, filter).isEmpty();
+        } catch (IOException ignored) {
+            // The status line above already reports the directory read failure.
+        }
         if (manager != null && manager.list(search, filter).isEmpty() && !hasMatchingFabricMod) {
             graphics.centeredText(font, Component.literal("No hay resultados"), width / 2, 137, 0xFFFFFFFF);
         }
