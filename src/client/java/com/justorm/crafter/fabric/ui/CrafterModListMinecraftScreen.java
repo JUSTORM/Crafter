@@ -2,6 +2,7 @@ package com.justorm.crafter.fabric.ui;
 
 import com.justorm.crafter.ModListManager;
 import com.justorm.crafter.ModMetadata;
+import com.justorm.crafter.fabric.FabricModCatalog;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -143,11 +144,31 @@ public final class CrafterModListMinecraftScreen extends Screen {
             modButtons.add(addRenderableWidget(button));
         }
 
-        if (entries.isEmpty()) {
+        // Fabric Loader owns the lifecycle of Fabric mods. Show the mods it
+        // really loaded, but do not pretend Crafter can unload them live.
+        List<FabricModCatalog.Entry> fabricMods = FabricModCatalog.loadedMods().stream()
+                .filter(mod -> !mod.id().equals("crafter"))
+                .filter(mod -> search.isBlank()
+                        || mod.name().toLowerCase(java.util.Locale.ROOT).contains(search.toLowerCase(java.util.Locale.ROOT))
+                        || mod.id().toLowerCase(java.util.Locale.ROOT).contains(search.toLowerCase(java.util.Locale.ROOT)))
+                .toList();
+        int remainingRows = Math.max(0, rowsPerPage - (last - first));
+        int fabricStart = listTop + (last - first) * ROW_HEIGHT;
+        for (int index = 0; index < Math.min(remainingRows, fabricMods.size()); index++) {
+            FabricModCatalog.Entry mod = fabricMods.get(index);
+            String label = mod.name() + "  v" + mod.version() + "   [Fabric]";
+            Button row = Button.builder(Component.literal(label), pressed -> {
+                status = "Fabric gestiona este mod. Su estado cambia al modificar el perfil y reiniciar.";
+            }).bounds(contentLeft, fabricStart + index * ROW_HEIGHT, contentWidth, 24).build();
+            row.active = false;
+            modButtons.add(addRenderableWidget(row));
+        }
+
+        if (entries.isEmpty() && fabricMods.isEmpty()) {
             status = search.isBlank()
-                    ? "No hay mods Crafter compatibles en la carpeta mods."
+                    ? "No se encontraron mods cargados por Fabric ni mods Crafter."
                     : "No se encontraron mods para esa búsqueda.";
-        } else if (status.startsWith("No hay mods") || status.startsWith("No se encontraron mods")) {
+        } else if (status.startsWith("No se encontraron mods")) {
             status = "";
         }
 
@@ -176,7 +197,8 @@ public final class CrafterModListMinecraftScreen extends Screen {
 
         graphics.centeredText(font, title, width / 2, 25, 0xFFFFFFFF);
         graphics.text(font, "Buscar mods", contentLeft, 44, 0xFFFFFFFF);
-        graphics.text(font, "Selecciona un mod para cambiar su estado.", contentLeft, 84, 0xFFDDDDDD);
+        graphics.text(font, "Mods Crafter y mods cargados por Fabric.", contentLeft, 84, 0xFFDDDDDD);
+        graphics.text(font, "Los mods [Fabric] los administra Fabric Loader.", contentLeft, 96, 0xFFBDBDBD);
         graphics.text(font, "Los archivos .jar no se eliminan.", contentLeft, height - 52, 0xFFBDBDBD);
 
         if (manager != null && manager.list(search, filter).isEmpty()) {
