@@ -174,8 +174,10 @@ public final class CrafterInstaller {
                             + "Compatibilidad Fabric: Loader " + FABRIC_LOADER_VERSION + "\n\n"
                             + "Abre el Launcher oficial y selecciona el perfil Crafter.",
                     "Instalación completada", JOptionPane.INFORMATION_MESSAGE);
-        } catch (IOException | InterruptedException | URISyntaxException exception) {
+        } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
+            showError("La instalación fue interrumpida. Vuelve a intentarlo.");
+        } catch (IOException | URISyntaxException exception) {
             showError("No se pudo instalar Crafter: " + exception.getMessage());
         }
     }
