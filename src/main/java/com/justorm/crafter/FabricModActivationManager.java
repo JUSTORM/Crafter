@@ -63,7 +63,7 @@ public final class FabricModActivationManager {
         try (var files = Files.list(sourceModsDirectory)) {
             for (Path file : files.filter(path -> Files.isRegularFile(path)
                     && path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar")).toList()) {
-                Entry entry = readEntry(file);
+                Entry entry = readEntry(file, disabledIds);
                 if (entry == null) {
                     continue;
                 }
@@ -127,7 +127,7 @@ public final class FabricModActivationManager {
                 for (Path source : files.filter(Files::isRegularFile)
                         .filter(path -> path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar"))
                         .toList()) {
-                    Entry entry = readEntry(source);
+                    Entry entry = readEntry(source, manager.disabledIds);
                     // Keep non-Fabric JARs out of Fabric's scan. Copy every valid Fabric mod
                     // unless its ID is explicitly disabled in Crafter's list.
                     if (entry != null && enabledFiles.contains(entry.fileName())) {
@@ -143,7 +143,7 @@ public final class FabricModActivationManager {
         return runtimeDirectory;
     }
 
-    private static Entry readEntry(Path jarPath) {
+    private static Entry readEntry(Path jarPath, Set<String> disabledIds) {
         try (JarFile jar = new JarFile(jarPath.toFile())) {
             var metadata = jar.getJarEntry("fabric.mod.json");
             if (metadata == null) {
@@ -161,16 +161,10 @@ public final class FabricModActivationManager {
             String version = capture(VERSION, json);
             boolean canToggle = !PROTECTED_IDS.contains(id);
             return new Entry(id, name == null ? id : name, version == null ? "?" : version,
-                    jarPath.getFileName().toString(), !isDisabledForPath(jarPath, id), canToggle);
+                    jarPath.getFileName().toString(), !disabledIds.contains(id), canToggle);
         } catch (IOException | RuntimeException ignored) {
             return null;
         }
-    }
-
-    private static boolean isDisabledForPath(Path ignoredPath, String id) {
-        // The persisted state is read by the manager instance; this placeholder is
-        // replaced in readEntryWithState below to keep static JAR parsing side-effect free.
-        return false;
     }
 
     private static String capture(Pattern pattern, String json) {
