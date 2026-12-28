@@ -42,6 +42,32 @@ class FabricModActivationManagerTest {
     }
 
     @Test
+    void reEnablingFabricModRestoresItToRuntimeOnNextPreparation() throws Exception {
+        Path mods = Files.createDirectory(temporaryDirectory.resolve("mods"));
+        Path exampleJar = mods.resolve("example.jar");
+        Path unrelatedJar = mods.resolve("not-a-fabric-mod.jar");
+        createFabricJar(exampleJar, "example", "Example Mod", "1.0.0");
+        Files.writeString(unrelatedJar, "not a Fabric mod");
+
+        FabricModActivationManager manager = FabricModActivationManager.open(temporaryDirectory);
+        manager.setEnabled("example", false);
+        Path runtimeMods = FabricModActivationManager.prepareForLaunch(
+                temporaryDirectory, Logger.getLogger("CrafterTest"));
+        assertFalse(Files.exists(runtimeMods.resolve("example.jar")));
+        assertFalse(Files.exists(runtimeMods.resolve("not-a-fabric-mod.jar")));
+
+        manager.setEnabled("example", true);
+        runtimeMods = FabricModActivationManager.prepareForLaunch(
+                temporaryDirectory, Logger.getLogger("CrafterTest"));
+
+        assertTrue(Files.exists(runtimeMods.resolve("example.jar")));
+        assertTrue(Files.exists(exampleJar), "The original JAR must stay in the user's mods folder");
+        assertTrue(Files.exists(unrelatedJar), "Unrecognized JARs must not be changed");
+        assertEquals(1, FabricModActivationManager.open(temporaryDirectory)
+                .list("", ModListManager.Filter.ACTIVOS).size());
+    }
+
+    @Test
     void requiredCrafterBridgeCannotBeDisabled() throws Exception {
         Path mods = Files.createDirectory(temporaryDirectory.resolve("mods"));
         createFabricJar(mods.resolve("bridge.jar"), "crafter_fabric_bridge", "Crafter Bridge", "0.2.0");
