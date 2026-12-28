@@ -23,7 +23,10 @@ import java.util.jar.JarFile;
  */
 public final class FabricModActivationManager {
     public record Entry(String id, String name, String version, String fileName,
-            boolean enabled, boolean canToggle) {
+            boolean enabled, boolean canToggle, List<String> depends) {
+        public Entry {
+            depends = List.copyOf(depends);
+        }
     }
 
     private static final Pattern ID = Pattern.compile("\\\"id\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"");
