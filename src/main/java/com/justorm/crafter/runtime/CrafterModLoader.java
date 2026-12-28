@@ -6,6 +6,8 @@ import com.justorm.crafter.ModListManager;
 import com.justorm.crafter.api.CrafterContext;
 import com.justorm.crafter.api.CrafterEventBus;
 import com.justorm.crafter.api.CrafterLifecycleEvent;
+import com.justorm.crafter.api.CrafterHooks;
+import com.justorm.crafter.api.CrafterRegistryManager;
 import com.justorm.crafter.api.CrafterMod;
 import java.io.IOException;
 import java.net.URLClassLoader;
@@ -27,6 +29,8 @@ public final class CrafterModLoader {
 
     public static Result load(Path modsDirectory, String crafterVersion, Logger logger) throws IOException {
         CrafterEventBus eventBus = new CrafterEventBus();
+        CrafterHooks hooks = new CrafterHooks();
+        CrafterRegistryManager registries = new CrafterRegistryManager();
         CrafterContext context = new CrafterContext() {
             @Override
             public Logger logger() {
@@ -47,9 +51,20 @@ public final class CrafterModLoader {
             public CrafterEventBus eventBus() {
                 return eventBus;
             }
+
+            @Override
+            public CrafterHooks hooks() {
+                return hooks;
+            }
+
+            @Override
+            public CrafterRegistryManager registries() {
+                return registries;
+            }
         };
 
         logger.info("Discovering Crafter mods in " + modsDirectory.toAbsolutePath());
+        hooks.fire(new CrafterHooks.Event(CrafterHooks.Point.DISCOVERY_STARTED, null, "Scanning mods directory"));
         eventBus.post(new CrafterLifecycleEvent(
                 CrafterLifecycleEvent.Phase.DISCOVERY_STARTED, null, "Scanning mods directory"));
         List<ModMetadata> discovered = ModListManager.open(modsDirectory)
@@ -144,6 +159,10 @@ public final class CrafterModLoader {
         if (ACTIVE_MODS.isEmpty()) {
             return;
         }
+        List<CrafterHooks> shutdownHooks = ACTIVE_MODS.stream()
+                .map(loadedMod -> loadedMod.context().hooks()).distinct().toList();
+        shutdownHooks.forEach(hooks -> hooks.fire(new CrafterHooks.Event(
+                CrafterHooks.Point.GAME_STOPPING, null, "Crafter is stopping")));
         List<CrafterEventBus> shutdownBuses = ACTIVE_MODS.stream()
                 .map(loadedMod -> loadedMod.context().eventBus()).distinct().toList();
         postToActiveMods(new CrafterLifecycleEvent(
