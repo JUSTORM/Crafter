@@ -10,12 +10,12 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /** Client integration for the Crafter main-menu shortcut. */
 public final class CrafterClient implements ClientModInitializer {
     private static final int ICON_GAP = 4;
-    private static final ResourceLocation CRAFTER_LOGO = ResourceLocation.fromNamespaceAndPath(
+    private static final Identifier CRAFTER_LOGO = Identifier.fromNamespaceAndPath(
             "crafter_fabric_bridge", "textures/gui/crafter_logo.png");
     private static boolean gameReadyNotified;
 
