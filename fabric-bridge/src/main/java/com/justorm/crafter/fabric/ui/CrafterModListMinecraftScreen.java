@@ -208,7 +208,14 @@ public final class CrafterModListMinecraftScreen extends Screen {
         graphics.text(font, "Los mods [Fabric] se muestran en modo de solo lectura.", contentLeft, 96, 0xFFBDBDBD);
         graphics.text(font, "Los archivos .jar no se eliminan.", contentLeft, height - 52, 0xFFBDBDBD);
 
-        if (manager != null && manager.list(search, filter).isEmpty()\n                && FabricModCatalog.loadedMods().stream().noneMatch(mod -> filter != ModListManager.Filter.DESACTIVADOS\n                        && (search.isBlank() || mod.name().toLowerCase(java.util.Locale.ROOT).contains(search.toLowerCase(java.util.Locale.ROOT))\n                                || mod.id().toLowerCase(java.util.Locale.ROOT).contains(search.toLowerCase(java.util.Locale.ROOT))))) {
+        boolean hasMatchingFabricMod = FabricModCatalog.loadedMods().stream()
+                .filter(mod -> filter != ModListManager.Filter.DESACTIVADOS)
+                .anyMatch(mod -> search.isBlank()
+                        || mod.name().toLowerCase(java.util.Locale.ROOT)
+                                .contains(search.toLowerCase(java.util.Locale.ROOT))
+                        || mod.id().toLowerCase(java.util.Locale.ROOT)
+                                .contains(search.toLowerCase(java.util.Locale.ROOT)));
+        if (manager != null && manager.list(search, filter).isEmpty() && !hasMatchingFabricMod) {
             graphics.centeredText(font, Component.literal("No hay resultados"), width / 2, 137, 0xFFFFFFFF);
         }
         if (pageCount > 1) {
