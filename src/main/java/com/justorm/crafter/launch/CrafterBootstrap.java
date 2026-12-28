@@ -2,6 +2,7 @@ package com.justorm.crafter.launch;
 
 import com.justorm.crafter.Crafter;
 import com.justorm.crafter.runtime.CrafterModLoader;
+import com.justorm.crafter.api.CrafterHooks;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
@@ -45,6 +46,8 @@ public final class CrafterBootstrap {
                 clientMain = Class.forName("net.minecraft.client.main.Main");
                 LOGGER.info("No Fabric backend found. Starting vanilla Minecraft runtime.");
             }
+            CrafterModLoader.fireHook(new CrafterHooks.Event(
+                    CrafterHooks.Point.BEFORE_GAME_START, null, "Launching Minecraft client"));
             Method main = clientMain.getMethod("main", String[].class);
             main.invoke(null, (Object) args);
         } catch (InvocationTargetException exception) {
