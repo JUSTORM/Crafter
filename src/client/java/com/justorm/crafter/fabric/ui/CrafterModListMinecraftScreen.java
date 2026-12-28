@@ -111,60 +111,57 @@ public final class CrafterModListMinecraftScreen extends Screen {
         }
         modButtons.clear();
 
-        if (manager == null) {
-            pageCount = 1;
-            updateNavigation();
-            return;
-        }
+        List<ModListManager.Entry> crafterMods = manager == null
+                ? List.of() : manager.list(search, filter);
+        List<FabricModCatalog.Entry> fabricMods = filter == ModListManager.Filter.DESACTIVADOS
+                ? List.of()
+                : FabricModCatalog.loadedMods().stream()
+                        .filter(mod -> !mod.id().equals("crafter"))
+                        .filter(mod -> search.isBlank()
+                                || mod.name().toLowerCase(java.util.Locale.ROOT)
+                                        .contains(search.toLowerCase(java.util.Locale.ROOT))
+                                || mod.id().toLowerCase(java.util.Locale.ROOT)
+                                        .contains(search.toLowerCase(java.util.Locale.ROOT)))
+                        .toList();
 
-        List<ModListManager.Entry> entries = manager.list(search, filter);
-        pageCount = Math.max(1, (entries.size() + rowsPerPage - 1) / rowsPerPage);
+        int total = crafterMods.size() + fabricMods.size();
+        pageCount = Math.max(1, (total + rowsPerPage - 1) / rowsPerPage);
         page = Math.min(page, pageCount - 1);
         int first = page * rowsPerPage;
-        int last = Math.min(entries.size(), first + rowsPerPage);
+        int last = Math.min(total, first + rowsPerPage);
 
         for (int index = first; index < last; index++) {
-            ModListManager.Entry entry = entries.get(index);
-            ModMetadata metadata = entry.metadata();
-            String action = entry.enabled() ? "Desactivar" : "Activar";
-            String label = metadata.name() + "  v" + metadata.version() + "   [" + action + "]";
             int row = index - first;
-            Button button = Button.builder(Component.literal(label), pressed -> {
-                try {
-                    manager.setEnabled(metadata.id(), !manager.isEnabled(metadata.id()));
-                    status = metadata.name() + (manager.isEnabled(metadata.id())
-                            ? " activado." : " desactivado.");
-                } catch (IOException exception) {
-                    status = "No se pudo guardar: " + exception.getMessage();
-                } catch (IllegalArgumentException exception) {
-                    status = exception.getMessage();
-                }
-                refreshModButtons();
-            }).bounds(contentLeft, listTop + row * ROW_HEIGHT, contentWidth, 24).build();
-            modButtons.add(addRenderableWidget(button));
+            if (index < crafterMods.size()) {
+                ModListManager.Entry entry = crafterMods.get(index);
+                ModMetadata metadata = entry.metadata();
+                String action = entry.enabled() ? "Desactivar" : "Activar";
+                String label = metadata.name() + "  v" + metadata.version() + "   [" + action + "]";
+                Button button = Button.builder(Component.literal(label), pressed -> {
+                    try {
+                        manager.setEnabled(metadata.id(), !manager.isEnabled(metadata.id()));
+                        status = metadata.name() + (manager.isEnabled(metadata.id())
+                                ? " activado." : " desactivado.");
+                    } catch (IOException exception) {
+                        status = "No se pudo guardar: " + exception.getMessage();
+                    } catch (IllegalArgumentException exception) {
+                        status = exception.getMessage();
+                    }
+                    refreshModButtons();
+                }).bounds(contentLeft, listTop + row * ROW_HEIGHT, contentWidth, 24).build();
+                modButtons.add(addRenderableWidget(button));
+            } else {
+                FabricModCatalog.Entry mod = fabricMods.get(index - crafterMods.size());
+                String label = mod.name() + "  v" + mod.version() + "   [Fabric]";
+                Button rowButton = Button.builder(Component.literal(label), pressed -> {
+                    status = "Fabric Loader administra este mod; los cambios requieren editar el perfil y reiniciar.";
+                }).bounds(contentLeft, listTop + row * ROW_HEIGHT, contentWidth, 24).build();
+                rowButton.active = false;
+                modButtons.add(addRenderableWidget(rowButton));
+            }
         }
 
-        // Fabric Loader owns the lifecycle of Fabric mods. Show the mods it
-        // really loaded, but do not pretend Crafter can unload them live.
-        List<FabricModCatalog.Entry> fabricMods = FabricModCatalog.loadedMods().stream()
-                .filter(mod -> !mod.id().equals("crafter"))
-                .filter(mod -> search.isBlank()
-                        || mod.name().toLowerCase(java.util.Locale.ROOT).contains(search.toLowerCase(java.util.Locale.ROOT))
-                        || mod.id().toLowerCase(java.util.Locale.ROOT).contains(search.toLowerCase(java.util.Locale.ROOT)))
-                .toList();
-        int remainingRows = Math.max(0, rowsPerPage - (last - first));
-        int fabricStart = listTop + (last - first) * ROW_HEIGHT;
-        for (int index = 0; index < Math.min(remainingRows, fabricMods.size()); index++) {
-            FabricModCatalog.Entry mod = fabricMods.get(index);
-            String label = mod.name() + "  v" + mod.version() + "   [Fabric]";
-            Button row = Button.builder(Component.literal(label), pressed -> {
-                status = "Fabric gestiona este mod. Su estado cambia al modificar el perfil y reiniciar.";
-            }).bounds(contentLeft, fabricStart + index * ROW_HEIGHT, contentWidth, 24).build();
-            row.active = false;
-            modButtons.add(addRenderableWidget(row));
-        }
-
-        if (entries.isEmpty() && fabricMods.isEmpty()) {
+        if (total == 0) {
             status = search.isBlank()
                     ? "No se encontraron mods cargados por Fabric ni mods Crafter."
                     : "No se encontraron mods para esa búsqueda.";
