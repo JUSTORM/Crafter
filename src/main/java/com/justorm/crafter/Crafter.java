@@ -7,7 +7,7 @@ import java.util.logging.Logger;
 
 /** Standalone bootstrap for the first Crafter development milestone. */
 public final class Crafter {
-    public static final String VERSION = "0.1.0";
+    public static final String VERSION = "0.2.0";
     private static final Logger LOGGER = Logger.getLogger("Crafter");
 
     private Crafter() {
