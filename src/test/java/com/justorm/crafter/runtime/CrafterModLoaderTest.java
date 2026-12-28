@@ -104,7 +104,7 @@ class CrafterModLoaderTest {
                 """);
     }
 
-    private void createModJar(Path jarPath, String className, String callbacks) throws IOException {
+    private void createModJar(Path jarPath, String className, String callbacks) throws Exception {
         Path sourceDirectory = Files.createDirectories(
                 temporaryDirectory.resolve("source-" + className + "/fixture"));
         Path classesDirectory = Files.createDirectories(
@@ -125,7 +125,7 @@ class CrafterModLoaderTest {
             throw new IllegalStateException("Tests require a JDK compiler.");
         }
         Path apiLocation = Path.of(CrafterMod.class.getProtectionDomain()
-                .getCodeSource().getLocation().getPath());
+                .getCodeSource().getLocation().toURI());
         int exitCode = compiler.run(null, null, null,
                 "-classpath", apiLocation.toString(),
                 "-d", classesDirectory.toString(),
