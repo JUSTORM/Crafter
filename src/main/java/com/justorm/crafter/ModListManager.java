@@ -72,6 +72,20 @@ public final class ModListManager {
         if (!exists) {
             throw new IllegalArgumentException("No existe un mod instalado por el jugador con ID: " + modId);
         }
+        if (!enabled) {
+            List<String> dependents = discovered.stream()
+                    .filter(mod -> !mod.id().equals(modId))
+                    .filter(mod -> !disabledIds.contains(mod.id()))
+                    .filter(mod -> mod.depends().contains(modId))
+                    .map(ModMetadata::name)
+                    .sorted(String.CASE_INSENSITIVE_ORDER)
+                    .toList();
+            if (!dependents.isEmpty()) {
+                throw new IllegalArgumentException("No puedes desactivar " + modId
+                        + " porque " + String.join(", ", dependents)
+                        + " necesita este mod. Desactiva primero el mod dependiente.");
+            }
+        }
         if (enabled) {
             disabledIds.remove(modId);
         } else {
