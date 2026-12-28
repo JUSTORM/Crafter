@@ -118,8 +118,8 @@ public final class CrafterInstaller {
             Path sourceJar = Path.of(CrafterInstaller.class.getProtectionDomain()
                     .getCodeSource().getLocation().toURI());
             if (!Files.isRegularFile(sourceJar)
-                    || !sourceJar.getFileName().toString().equals("Crafter-" + CRAFTER_VERSION + ".jar")) {
-                showError("Ejecuta el instalador desde Crafter-" + CRAFTER_VERSION + ".jar.");
+                    || !sourceJar.getFileName().toString().equals("Crafter-Installer-" + CRAFTER_VERSION + ".jar")) {
+                showError("Ejecuta Crafter-Installer-" + CRAFTER_VERSION + ".jar.");
                 return;
             }
 
