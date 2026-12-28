@@ -1,6 +1,8 @@
 package com.justorm.crafter.fabric;
 
 import com.justorm.crafter.fabric.ui.CrafterModListMinecraftScreen;
+import com.justorm.crafter.api.CrafterHooks;
+import com.justorm.crafter.runtime.CrafterModLoader;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
@@ -12,12 +14,18 @@ import net.minecraft.network.chat.Component;
 /** Client integration for the Crafter main-menu shortcut. */
 public final class CrafterClient implements ClientModInitializer {
     private static final int ICON_GAP = 4;
+    private static boolean gameReadyNotified;
 
     @Override
     public void onInitializeClient() {
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (!(screen instanceof TitleScreen)) {
                 return;
+            }
+            if (!gameReadyNotified) {
+                gameReadyNotified = true;
+                CrafterModLoader.fireHook(new CrafterHooks.Event(
+                        CrafterHooks.Point.GAME_READY, null, "Minecraft title screen initialized"));
             }
 
             // Anchor Crafter to Minecraft's actual Friends icon so the shortcut
