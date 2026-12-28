@@ -23,6 +23,7 @@ import java.util.logging.Logger;
 /** Loads and initializes mods that implement the Crafter API. */
 public final class CrafterModLoader {
     private static final List<LoadedMod> ACTIVE_MODS = new CopyOnWriteArrayList<>();
+    private static volatile CrafterHooks ACTIVE_HOOKS;
 
     private CrafterModLoader() {
     }
@@ -30,6 +31,7 @@ public final class CrafterModLoader {
     public static Result load(Path modsDirectory, String crafterVersion, Logger logger) throws IOException {
         CrafterEventBus eventBus = new CrafterEventBus();
         CrafterHooks hooks = new CrafterHooks();
+        ACTIVE_HOOKS = hooks;
         CrafterRegistryManager registries = new CrafterRegistryManager();
         CrafterContext context = new CrafterContext() {
             @Override
@@ -70,6 +72,8 @@ public final class CrafterModLoader {
         List<ModMetadata> discovered = ModListManager.open(modsDirectory)
                 .list("", ModListManager.Filter.ACTIVOS).stream()
                 .map(ModListManager.Entry::metadata).toList();
+        hooks.fire(new CrafterHooks.Event(CrafterHooks.Point.MODS_DISCOVERED, null,
+                discovered.size() + " valid mod(s) found"));
         eventBus.post(new CrafterLifecycleEvent(
                 CrafterLifecycleEvent.Phase.MODS_DISCOVERED, null,
                 discovered.size() + " valid mod(s) found"));
@@ -102,6 +106,8 @@ public final class CrafterModLoader {
             URLClassLoader classLoader = null;
             CrafterMod mod = null;
             try {
+                hooks.fire(new CrafterHooks.Event(CrafterHooks.Point.BEFORE_MOD_INITIALIZATION,
+                        metadata.id(), metadata.name()));
                 classLoader = new URLClassLoader(
                         new java.net.URL[] { metadata.file().toUri().toURL() },
                         CrafterMod.class.getClassLoader());
@@ -118,6 +124,8 @@ public final class CrafterModLoader {
                 logger.info("Initialized mod " + metadata.name() + " (" + metadata.id() + ")");
                 eventBus.post(new CrafterLifecycleEvent(
                         CrafterLifecycleEvent.Phase.MOD_INITIALIZED, metadata.id(), metadata.name()));
+                hooks.fire(new CrafterHooks.Event(CrafterHooks.Point.AFTER_MOD_INITIALIZATION,
+                        metadata.id(), metadata.name()));
             } catch (Exception | LinkageError exception) {
                 // Give a partially initialized mod a chance to release resources before
                 // discarding its class loader.
@@ -145,6 +153,7 @@ public final class CrafterModLoader {
             }
         }
 
+        registries.freezeAll();
         eventBus.post(new CrafterLifecycleEvent(
                 CrafterLifecycleEvent.Phase.READY, null,
                 loaded.size() + " loaded, " + failed.size() + " failed"));
@@ -155,9 +164,28 @@ public final class CrafterModLoader {
      * Shuts down initialized mods in reverse load order and releases their class loaders.
      * This method is safe to call more than once.
      */
+    public static void fireHook(CrafterHooks.Event event) {
+        CrafterHooks hooks = ACTIVE_HOOKS;
+        if (hooks != null) {
+            hooks.fire(event);
+        }
+    }
+
     public static synchronized void shutdown() {
         if (ACTIVE_MODS.isEmpty()) {
+            CrafterHooks hooks = ACTIVE_HOOKS;
+            if (hooks != null) {
+                hooks.fire(new CrafterHooks.Event(CrafterHooks.Point.SHUTDOWN_COMPLETED, null,
+                        "Crafter stopped"));
+                hooks.close();
+                ACTIVE_HOOKS = null;
+            }
             return;
+        }
+        CrafterHooks hooks = ACTIVE_HOOKS;
+        if (hooks != null) {
+            hooks.fire(new CrafterHooks.Event(CrafterHooks.Point.GAME_STOPPING, null,
+                    "Minecraft is stopping"));
         }
         List<CrafterHooks> shutdownHooks = ACTIVE_MODS.stream()
                 .map(loadedMod -> loadedMod.context().hooks()).distinct().toList();
@@ -196,6 +224,12 @@ public final class CrafterModLoader {
             eventBus.post(completed);
             eventBus.close();
         });
+        if (hooks != null) {
+            hooks.fire(new CrafterHooks.Event(CrafterHooks.Point.SHUTDOWN_COMPLETED, null,
+                    "All active mods stopped"));
+            hooks.close();
+            ACTIVE_HOOKS = null;
+        }
     }
 
     private static void postToActiveMods(CrafterLifecycleEvent event) {
