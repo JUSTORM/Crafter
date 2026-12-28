@@ -31,11 +31,15 @@ jobs:
       - name: Test and build standalone Crafter
         run: gradle clean test build
 
-      - name: Upload Crafter installer and bootstrap
+      - name: Package the runnable Crafter installer application
+        run: |
+          mkdir -p build/installer
+          cp build/libs/Crafter-0.2.0.jar build/installer/Crafter-Installer-0.2.0.jar
+          cp fabric-bridge/build/libs/Crafter-Fabric-Bridge-0.2.0.jar build/installer/Crafter-Fabric-Bridge-0.2.0.jar
+
+      - name: Upload Crafter installer application
         uses: actions/upload-artifact@v4
         with:
-          name: Crafter-Standalone-0.2.0
-          path: |
-            build/libs/Crafter-0.2.0.jar
-            fabric-bridge/build/libs/Crafter-Fabric-Bridge-0.2.0.jar
+          name: Crafter-Installer-0.2.0
+          path: build/installer/*
           if-no-files-found: error
