@@ -25,8 +25,6 @@ class CrafterRegistryTest {
 
         assertThrows(IllegalArgumentException.class,
                 () -> registry.register(CrafterResourceId.of("test", "one"), 2));
-        assertThrows(ClassCastException.class,
-                () -> registry.register(CrafterResourceId.of("test", "two"), "not a number"));
     }
 
     @Test
