@@ -4,11 +4,14 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.io.IOException;
+import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
-import java.util.stream.Stream;
+import java.time.Instant;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFileChooser;
@@ -20,20 +23,25 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.filechooser.FileSystemView;
 
-/** Graphical installer for the first supported Minecraft version. */
+/** Standalone installer that creates a Crafter profile with Fabric compatibility runtime. */
 public final class CrafterInstaller {
     private static final String CRAFTER_VERSION = "0.2.0";
     private static final String TARGET_MINECRAFT_VERSION = "26.3";
+    private static final String FABRIC_LOADER_VERSION = "0.20.1";
+    private static final String FABRIC_PROFILE_ID =
+            "fabric-loader-" + FABRIC_LOADER_VERSION + "-" + TARGET_MINECRAFT_VERSION;
+    private static final String CRAFTER_PROFILE_ID = "crafter-" + TARGET_MINECRAFT_VERSION;
+
     private final JFrame frame = new JFrame("Crafter Installer");
     private final JComboBox<String> versions = new JComboBox<>();
     private Path minecraftDirectory;
 
     private CrafterInstaller() {
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.setMinimumSize(new Dimension(440, 190));
+        frame.setMinimumSize(new Dimension(460, 190));
         frame.setLayout(new BorderLayout(12, 12));
 
-        JLabel heading = new JLabel("Instalar Crafter en Minecraft Java");
+        JLabel heading = new JLabel("Instalar Crafter ModLoader para Minecraft Java");
         heading.setBorder(javax.swing.BorderFactory.createEmptyBorder(16, 16, 0, 16));
         frame.add(heading, BorderLayout.NORTH);
 
@@ -104,30 +112,42 @@ public final class CrafterInstaller {
                     + " desde el Launcher oficial y vuelve a intentarlo.");
             return;
         }
+
         try {
             Path sourceJar = Path.of(CrafterInstaller.class.getProtectionDomain()
                     .getCodeSource().getLocation().toURI());
-            if (!Files.isRegularFile(sourceJar) || !sourceJar.getFileName().toString().endsWith(".jar")) {
-                showError("Ejecuta el instalador desde el archivo Crafter-0.2.0.jar compilado.");
+            if (!Files.isRegularFile(sourceJar)
+                    || !sourceJar.getFileName().toString().equals("Crafter-" + CRAFTER_VERSION + ".jar")) {
+                showError("Ejecuta el instalador desde Crafter-" + CRAFTER_VERSION + ".jar.");
                 return;
             }
 
-            String profileId = "crafter-" + TARGET_MINECRAFT_VERSION;
+            String fabricProfile = downloadFabricProfile();
+            Path versionsDirectory = minecraftDirectory.resolve("versions");
+            Path fabricDirectory = versionsDirectory.resolve(FABRIC_PROFILE_ID);
+            Path crafterDirectory = versionsDirectory.resolve(CRAFTER_PROFILE_ID);
+            Files.createDirectories(fabricDirectory);
+            Files.createDirectories(crafterDirectory);
+
+            // Keep Fabric's official profile intact as the parent runtime. Crafter itself
+            // remains a standalone launcher/bootstrap, not a Fabric mod.
+            Files.writeString(fabricDirectory.resolve(FABRIC_PROFILE_ID + ".json"), fabricProfile);
+
             String libraryRelativePath = "com/justorm/crafter/" + CRAFTER_VERSION
                     + "/Crafter-" + CRAFTER_VERSION + ".jar";
             Path library = minecraftDirectory.resolve("libraries").resolve(libraryRelativePath);
-            Path profileDirectory = minecraftDirectory.resolve("versions").resolve(profileId);
             Files.createDirectories(library.getParent());
-            Files.createDirectories(profileDirectory);
             Files.copy(sourceJar, library, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 
-            String libraryUrl = "https://repo.maven.apache.org/maven2/" + libraryRelativePath;
-            String json = """
+            String libraryUrl = "https://github.com/JUSTORM/Crafter/releases/download/v"
+                    + CRAFTER_VERSION + "/Crafter-" + CRAFTER_VERSION + ".jar";
+            String now = Instant.now().toString();
+            String crafterJson = """
                     {
                       "id": "%s",
                       "inheritsFrom": "%s",
-                      "time": "2026-12-21T00:00:00+00:00",
-                      "releaseTime": "2026-12-21T00:00:00+00:00",
+                      "time": "%s",
+                      "releaseTime": "%s",
                       "type": "release",
                       "mainClass": "com.justorm.crafter.launch.CrafterBootstrap",
                       "libraries": [
@@ -143,18 +163,44 @@ public final class CrafterInstaller {
                         }
                       ]
                     }
-                    """.formatted(profileId, TARGET_MINECRAFT_VERSION, CRAFTER_VERSION,
-                    libraryRelativePath, libraryUrl);
-            Files.writeString(profileDirectory.resolve(profileId + ".json"), json);
+                    """.formatted(CRAFTER_PROFILE_ID, FABRIC_PROFILE_ID, now, now,
+                    CRAFTER_VERSION, libraryRelativePath, libraryUrl);
+            Files.writeString(crafterDirectory.resolve(CRAFTER_PROFILE_ID + ".json"), crafterJson);
+
             JOptionPane.showMessageDialog(frame,
-                    "¡Crafter se instaló!\n\nAbre el Minecraft Launcher y selecciona el perfil "
-                            + profileId + ".\n\nEsta compilación está preparada para Minecraft Java "
-                            + TARGET_MINECRAFT_VERSION + "; la integración de hooks y registros del juego "
-                            + "todavía está en desarrollo.",
+                    "Crafter se instaló correctamente.\n\n"
+                            + "Perfil: " + CRAFTER_PROFILE_ID + "\n"
+                            + "Minecraft: " + TARGET_MINECRAFT_VERSION + "\n"
+                            + "Compatibilidad Fabric: Loader " + FABRIC_LOADER_VERSION + "\n\n"
+                            + "Abre el Launcher oficial y selecciona el perfil Crafter.",
                     "Instalación completada", JOptionPane.INFORMATION_MESSAGE);
-        } catch (IOException | URISyntaxException exception) {
+        } catch (IOException | InterruptedException | URISyntaxException exception) {
+            Thread.currentThread().interrupt();
             showError("No se pudo instalar Crafter: " + exception.getMessage());
         }
+    }
+
+    private String downloadFabricProfile() throws IOException, InterruptedException {
+        String url = "https://meta.fabricmc.net/v2/versions/loader/"
+                + TARGET_MINECRAFT_VERSION + "/" + FABRIC_LOADER_VERSION + "/profile/json";
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                .header("User-Agent", "Crafter-ModLoader/" + CRAFTER_VERSION)
+                .GET()
+                .build();
+        HttpResponse<String> response = HttpClient.newHttpClient().send(
+                request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() != 200) {
+            throw new IOException("Fabric Meta respondió HTTP " + response.statusCode()
+                    + ". No se creó un perfil incompleto.");
+        }
+        String json = response.body();
+        if (!json.contains("\"id\":\"" + FABRIC_PROFILE_ID + "\"")
+                || !json.contains("\"mainClass\":\"net.fabricmc.loader.impl.launch.knot.KnotClient\"")
+                || !json.contains("\"inheritsFrom\":\"" + TARGET_MINECRAFT_VERSION + "\"")) {
+            throw new IOException("El perfil recibido de Fabric Meta no coincide con Minecraft "
+                    + TARGET_MINECRAFT_VERSION + " y Loader " + FABRIC_LOADER_VERSION + ".");
+        }
+        return json;
     }
 
     private void showError(String message) {
