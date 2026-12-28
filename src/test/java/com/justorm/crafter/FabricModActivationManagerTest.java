@@ -79,7 +79,7 @@ class FabricModActivationManagerTest {
 
     @Test
     void activeFabricDependentPreventsDisablingItsRequiredModButCanBeDisabledFirst() throws Exception {
-        Path mods = Files.createDirectory(temporaryDirectory.resolve("mods-with-dependencies"));
+        Path mods = Files.createDirectory(temporaryDirectory.resolve("mods"));
         createFabricJar(mods.resolve("library.jar"), "library", "Library", "1.0.0");
         createFabricJar(mods.resolve("dependent.jar"), "dependent", "Dependent Mod", "1.0.0",
                 "\\"depends\\": { \\"library\\": \\"*\\" }");
@@ -97,7 +97,7 @@ class FabricModActivationManagerTest {
 
     @Test
     void dependentCanBeDisabledEvenWhenItsRequiredModIsNotInstalled() throws Exception {
-        Path mods = Files.createDirectory(temporaryDirectory.resolve("mods-with-missing-dependency"));
+        Path mods = Files.createDirectory(temporaryDirectory.resolve("mods"));
         createFabricJar(mods.resolve("dependent.jar"), "dependent", "Dependent Mod", "1.0.0",
                 "\\"depends\\": { \\"missing-library\\": \\"*\\" }");
 
