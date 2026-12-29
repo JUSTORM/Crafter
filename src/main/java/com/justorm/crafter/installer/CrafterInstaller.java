@@ -182,7 +182,21 @@ public final class CrafterInstaller {
                     }
                     """.formatted(CRAFTER_PROFILE_ID, FABRIC_PROFILE_ID, now, now,
                     CRAFTER_VERSION, libraryRelativePath, libraryUrl);
-            Files.writeString(crafterDirectory.resolve(CRAFTER_PROFILE_ID + ".json"), crafterJson);
+            Path crafterVersionJson = crafterDirectory.resolve(CRAFTER_PROFILE_ID + ".json");
+            Files.writeString(crafterVersionJson, crafterJson);
+
+            // Register Crafter in the official Launcher's installation list.
+            registerLauncherProfile();
+
+            // Do not report success unless every required file is present.
+            Path installedBridge = modsDirectory.resolve(bridgeJar.getFileName());
+            Path installedFabricApi = modsDirectory.resolve("fabric-api-" + FABRIC_API_VERSION + ".jar");
+            if (!Files.isRegularFile(crafterVersionJson)
+                    || !Files.isRegularFile(library)
+                    || !Files.isRegularFile(installedBridge)
+                    || !Files.isRegularFile(installedFabricApi)) {
+                throw new IOException("La verificación final detectó archivos de Crafter faltantes.");
+            }
 
             JOptionPane.showMessageDialog(frame,
                     "Crafter se instaló correctamente.\n\n"
@@ -192,12 +206,84 @@ public final class CrafterInstaller {
                             + "Puente de interfaz y Fabric API instalados en mods.\n\n"
                             + "Abre el Launcher oficial y selecciona el perfil Crafter.",
                     "Instalación completada", JOptionPane.INFORMATION_MESSAGE);
+            // Closing the success dialog also closes the installer application.
+            frame.dispose();
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             showError("La instalación fue interrumpida. Vuelve a intentarlo.");
         } catch (IOException | URISyntaxException exception) {
             showError("No se pudo instalar Crafter: " + exception.getMessage());
         }
+    }
+
+    private void registerLauncherProfile() throws IOException {
+        Path profilesFile = minecraftDirectory.resolve("launcher_profiles.json");
+        if (!Files.exists(profilesFile)) {
+            Files.writeString(profilesFile, "{\n  \"profiles\": {},\n  \"settings\": {},\n  \"version\": 3\n}\n");
+        }
+
+        String json = Files.readString(profilesFile);
+        int key = json.indexOf("\"profiles\"");
+        if (key < 0) {
+            throw new IOException("No se encontró la sección profiles en launcher_profiles.json.");
+        }
+        int objectStart = json.indexOf('{', key);
+        if (objectStart < 0) {
+            throw new IOException("La sección profiles del Launcher está dañada.");
+        }
+        int objectEnd = findMatchingBrace(json, objectStart);
+        if (objectEnd < 0) {
+            throw new IOException("No se pudo leer la sección profiles del Launcher.");
+        }
+
+        String profileKey = "\"" + CRAFTER_PROFILE_ID + "\"";
+        String profilesObject = json.substring(objectStart + 1, objectEnd);
+        if (profilesObject.contains(profileKey)) {
+            return; // The Crafter profile is already registered.
+        }
+
+        String timestamp = Instant.now().toString();
+        String profile = "  " + profileKey + ": {\n"
+                + "    \"name\": \"Crafter " + TARGET_MINECRAFT_VERSION + "\",\n"
+                + "    \"type\": \"custom\",\n"
+                + "    \"created\": \"" + timestamp + "\",\n"
+                + "    \"lastUsed\": \"" + timestamp + "\",\n"
+                + "    \"lastVersionId\": \"" + CRAFTER_PROFILE_ID + "\"\n"
+                + "  }";
+
+        String existing = profilesObject.strip();
+        String insertion = (existing.isEmpty() ? "\n" : "\n") + profile + "\n";
+        if (!existing.isEmpty()) {
+            insertion = ",\n" + profile + "\n";
+        }
+        String updated = json.substring(0, objectEnd).stripTrailing()
+                + insertion + json.substring(objectEnd);
+        Files.writeString(profilesFile, updated);
+    }
+
+    private static int findMatchingBrace(String json, int start) {
+        int depth = 0;
+        boolean inString = false;
+        boolean escaped = false;
+        for (int i = start; i < json.length(); i++) {
+            char ch = json.charAt(i);
+            if (inString) {
+                if (escaped) {
+                    escaped = false;
+                } else if (ch == '\\\\') {
+                    escaped = true;
+                } else if (ch == '"') {
+                    inString = false;
+                }
+            } else if (ch == '"') {
+                inString = true;
+            } else if (ch == '{') {
+                depth++;
+            } else if (ch == '}' && --depth == 0) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private void downloadFabricApi(Path modsDirectory) throws IOException, InterruptedException {
