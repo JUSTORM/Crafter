@@ -74,9 +74,24 @@ jobs:
           Copy-Item build/libs/Crafter-0.2.0.jar build/installer/Crafter-Installer-0.2.0.jar
           Copy-Item fabric-bridge/build/libs/Crafter-Fabric-Bridge-0.2.0.jar build/installer/Crafter-Fabric-Bridge-0.2.0.jar
 
+      - name: Prepare official Crafter logo as Windows icon
+        shell: pwsh
+        run: |
+          Copy-Item fabric-bridge/src/main/resources/assets/crafter_fabric_bridge/textures/gui/crafter_logo.png build/crafter-logo.png
+          Add-Type -AssemblyName System.Drawing
+          $bitmap = [System.Drawing.Bitmap]::FromFile((Resolve-Path build/crafter-logo.png))
+          try {
+            $iconHandle = $bitmap.GetHicon()
+            $icon = [System.Drawing.Icon]::FromHandle($iconHandle)
+            $iconStream = [System.IO.File]::Create((Join-Path (Resolve-Path build).Path "crafter.ico"))
+            try { $icon.Save($iconStream) } finally { $iconStream.Dispose(); $icon.Dispose() }
+          } finally {
+            $bitmap.Dispose()
+          }
+
       - name: Create Windows EXE with bundled Java runtime
         run: |
-          jpackage --type exe --input build/installer --dest build/windows-installer --name Crafter-Installer --main-jar Crafter-Installer-0.2.0.jar --main-class com.justorm.crafter.installer.CrafterInstaller --app-version 0.2.0 --vendor JUSTORM --description "Instalador de Crafter ModLoader para Minecraft Java" --win-menu --win-shortcut --win-dir-chooser
+          jpackage --type exe --input build/installer --dest build/windows-installer --name Crafter-Installer --main-jar Crafter-Installer-0.2.0.jar --main-class com.justorm.crafter.installer.CrafterInstaller --app-version 0.2.0 --vendor JUSTORM --description "Instalador de Crafter ModLoader para Minecraft Java" --icon build/crafter.ico --win-menu --win-shortcut --win-dir-chooser
 
       - name: Upload Crafter Windows installer EXE
         uses: actions/upload-artifact@v4
