@@ -270,7 +270,7 @@ public final class CrafterInstaller {
             if (inString) {
                 if (escaped) {
                     escaped = false;
-                } else if (ch == '\\\\') {
+                } else if (ch == '\\') {
                     escaped = true;
                 } else if (ch == '"') {
                     inString = false;
