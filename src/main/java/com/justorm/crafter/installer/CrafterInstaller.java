@@ -4,6 +4,8 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.http.HttpClient;
@@ -26,6 +28,23 @@ import javax.swing.filechooser.FileSystemView;
 /** Standalone installer that creates a Crafter profile with Fabric compatibility runtime. */
 public final class CrafterInstaller {
     private static final String CRAFTER_VERSION = "0.2.0";
+    private static Path startupLog;
+
+    private static void logFailure(String context, Throwable error) {
+        try {
+            Path base = Path.of(System.getenv().getOrDefault("LOCALAPPDATA",
+                    System.getProperty("user.home")), "Crafter", "logs");
+            Files.createDirectories(base);
+            startupLog = base.resolve("installer-startup.log");
+            StringWriter trace = new StringWriter();
+            error.printStackTrace(new PrintWriter(trace));
+            Files.writeString(startupLog, Instant.now() + " | " + context + System.lineSeparator()
+                    + trace + System.lineSeparator(), java.nio.file.StandardOpenOption.CREATE,
+                    java.nio.file.StandardOpenOption.APPEND);
+        } catch (Exception ignored) {
+            // Keep the original startup failure even if the diagnostic log cannot be written.
+        }
+    }
     private static final String TARGET_MINECRAFT_VERSION = "26.3";
     private static final String FABRIC_LOADER_VERSION = "0.20.1";
     private static final String FABRIC_API_VERSION = "0.170.0+26.3";
@@ -208,6 +227,7 @@ public final class CrafterInstaller {
                     "Instalación completada", JOptionPane.INFORMATION_MESSAGE);
             // Closing the success dialog also closes the installer application.
             frame.dispose();
+            System.exit(0);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             showError("La instalación fue interrumpida. Vuelve a intentarlo.");
@@ -335,13 +355,30 @@ public final class CrafterInstaller {
     }
 
     public static void main(String[] args) {
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) ->
+                logFailure("Fallo no controlado en " + thread.getName(), error));
         SwingUtilities.invokeLater(() -> {
             try {
-                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-            } catch (Exception ignored) {
-                // Keep Swing's default look and feel when the system theme is unavailable.
+                try {
+                    UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+                } catch (Exception ignored) {
+                    // Keep Swing's default look and feel when the system theme is unavailable.
+                }
+                CrafterInstaller installer = new CrafterInstaller();
+                installer.frame.setVisible(true);
+            } catch (Throwable error) {
+                logFailure("No se pudo iniciar la ventana del instalador", error);
+                String message = "Crafter Installer no pudo iniciarse.";
+                if (startupLog != null) {
+                    message += "\\n\\nRegistro del error: " + startupLog;
+                }
+                try {
+                    JOptionPane.showMessageDialog(null, message,
+                            "Error al iniciar Crafter", JOptionPane.ERROR_MESSAGE);
+                } catch (Throwable ignored) {
+                    // The log remains available even if Windows cannot display a dialog.
+                }
             }
-            new CrafterInstaller().frame.setVisible(true);
         });
     }
 }
