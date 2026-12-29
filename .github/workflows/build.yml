@@ -91,7 +91,33 @@ jobs:
 
       - name: Create Windows EXE with bundled Java runtime
         run: |
-          jpackage --type exe --input build/installer --dest build/windows-installer --name Crafter-Installer --main-jar Crafter-Installer-0.2.0.jar --main-class com.justorm.crafter.installer.CrafterInstaller --app-version 0.2.0 --vendor JUSTORM --description "Instalador de Crafter ModLoader para Minecraft Java" --icon build/crafter.ico --win-menu --win-shortcut --win-dir-chooser
+          jpackage --type exe --input build/installer --dest build/windows-installer --name Crafter-Installer --main-jar Crafter-Installer-0.2.0.jar --main-class com.justorm.crafter.installer.CrafterInstaller --app-version 0.2.0 --vendor JUSTORM --description "Instalador de Crafter ModLoader para Minecraft Java" --icon build/crafter.ico --win-console --win-menu --win-shortcut --win-dir-chooser
+
+      - name: Sign Windows installer when a code-signing certificate is configured
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $exe = Get-ChildItem build/windows-installer -Filter *.exe | Select-Object -First 1
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_BASE64) -or
+              [string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
+            Write-Host "No signing certificate configured. The EXE will remain unsigned and SmartScreen may still warn."
+            exit 0
+          }
+          $certificatePath = Join-Path $env:RUNNER_TEMP "crafter-signing.pfx"
+          [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64))
+          try {
+            $signtool = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+              Sort-Object FullName -Descending | Select-Object -First 1).FullName
+            if (-not $signtool) { throw "Windows SDK signtool.exe was not found." }
+            & $signtool sign /fd SHA256 /f $certificatePath /p $env:WINDOWS_CERTIFICATE_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $exe.FullName
+            if ($LASTEXITCODE -ne 0) { throw "signtool failed with exit code $LASTEXITCODE." }
+            & $signtool verify /pa /v $exe.FullName
+            if ($LASTEXITCODE -ne 0) { throw "The signed EXE did not pass signature verification." }
+          } finally {
+            Remove-Item $certificatePath -Force -ErrorAction SilentlyContinue
+          }
 
       - name: Upload Crafter Windows installer EXE
         uses: actions/upload-artifact@v4
