@@ -30,6 +30,20 @@ public final class CrafterInstaller {
     private static final String CRAFTER_VERSION = "0.2.0";
     private static Path startupLog;
 
+    private static void logStartup() {
+        try {
+            Path base = Path.of(System.getenv().getOrDefault("LOCALAPPDATA",
+                    System.getProperty("user.home")), "Crafter", "logs");
+            Files.createDirectories(base);
+            startupLog = base.resolve("installer-startup.log");
+            Files.writeString(startupLog, Instant.now() + " | El lanzador de Crafter llegó al método main."
+                    + System.lineSeparator(), java.nio.file.StandardOpenOption.CREATE,
+                    java.nio.file.StandardOpenOption.APPEND);
+        } catch (Exception ignored) {
+            // Startup diagnostics must never prevent the installer from opening.
+        }
+    }
+
     private static void logFailure(String context, Throwable error) {
         try {
             Path base = Path.of(System.getenv().getOrDefault("LOCALAPPDATA",
@@ -355,6 +369,7 @@ public final class CrafterInstaller {
     }
 
     public static void main(String[] args) {
+        logStartup();
         Thread.setDefaultUncaughtExceptionHandler((thread, error) ->
                 logFailure("Fallo no controlado en " + thread.getName(), error));
         SwingUtilities.invokeLater(() -> {
