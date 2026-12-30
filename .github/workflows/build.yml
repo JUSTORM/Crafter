@@ -89,17 +89,22 @@ jobs:
             $bitmap.Dispose()
           }
 
-      - name: Create Windows EXE with bundled Java runtime
+      - name: Create portable Windows app with bundled Java runtime
+        shell: pwsh
         run: |
-          jpackage --type exe --input build/installer --dest build/windows-installer --name Crafter-Installer --main-jar Crafter-Installer-0.2.0.jar --main-class com.justorm.crafter.installer.CrafterInstaller --app-version 0.2.0 --vendor JUSTORM --description "Instalador de Crafter ModLoader para Minecraft Java" --icon build/crafter.ico --win-console --win-menu --win-shortcut --win-dir-chooser
+          jpackage --type app-image --input build/installer --dest build/windows-app --name Crafter-Installer --main-jar Crafter-Installer-0.2.0.jar --main-class com.justorm.crafter.installer.CrafterInstaller --app-version 0.2.0 --vendor JUSTORM --description "Instalador de Crafter ModLoader para Minecraft Java" --icon build/crafter.ico --win-console
+          if (-not (Test-Path "build/windows-app/Crafter-Installer/Crafter-Installer.exe")) {
+            throw "jpackage no creó el lanzador Crafter-Installer.exe."
+          }
+          Compress-Archive -Path "build/windows-app/Crafter-Installer" -DestinationPath "build/Crafter-Installer-Windows-Portable-0.2.0.zip" -Force
 
-      - name: Sign Windows installer when a code-signing certificate is configured
+      - name: Sign Windows launcher when a code-signing certificate is configured
         shell: pwsh
         env:
           WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: |
-          $exe = Get-ChildItem build/windows-installer -Filter *.exe | Select-Object -First 1
+          $exe = Get-ChildItem build/windows-app/Crafter-Installer -Filter *.exe | Select-Object -First 1
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_BASE64) -or
               [string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
             Write-Host "No signing certificate configured. The EXE will remain unsigned and SmartScreen may still warn."
@@ -119,9 +124,9 @@ jobs:
             Remove-Item $certificatePath -Force -ErrorAction SilentlyContinue
           }
 
-      - name: Upload Crafter Windows installer EXE
+      - name: Upload portable Crafter Windows app
         uses: actions/upload-artifact@v4
         with:
-          name: Crafter-Installer-Windows-0.2.0
-          path: build/windows-installer/*.exe
+          name: Crafter-Installer-Windows-Portable-0.2.0
+          path: build/Crafter-Installer-Windows-Portable-0.2.0.zip
           if-no-files-found: error
