@@ -45,6 +45,7 @@ jobs:
           if-no-files-found: error
 
   package-windows-exe:
+    needs: build
     runs-on: windows-latest
     steps:
       - name: Check out repository
@@ -56,23 +57,11 @@ jobs:
           distribution: temurin
           java-version: "25"
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Download Crafter installer application
+        uses: actions/download-artifact@v4
         with:
-          gradle-version: "9.9.4"
-
-      - name: Install WiX Toolset for jpackage
-        run: choco install wixtoolset --no-progress -y
-
-      - name: Test and build Crafter
-        run: gradle clean test build
-
-      - name: Prepare installer application
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force build/installer | Out-Null
-          Copy-Item build/libs/Crafter-0.2.0.jar build/installer/Crafter-Installer-0.2.0.jar
-          Copy-Item fabric-bridge/build/libs/Crafter-Fabric-Bridge-0.2.0.jar build/installer/Crafter-Fabric-Bridge-0.2.0.jar
+          name: Crafter-Installer-0.2.0
+          path: build/installer
 
       - name: Prepare official Crafter logo as Windows icon
         shell: pwsh
