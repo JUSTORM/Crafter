@@ -23,6 +23,8 @@ public final class CrafterBootstrap {
         Path gameDirectory = gameDirectory(args);
         Path modsDirectory = gameDirectory.resolve("mods").toAbsolutePath().normalize();
 
+        VersionCompatibilityPreflight.check(modsDirectory);
+
         LOGGER.info("Crafter " + Crafter.VERSION + " starting.");
         LOGGER.info("Minecraft game directory: " + gameDirectory.toAbsolutePath().normalize());
         LOGGER.info("Crafter mods directory: " + modsDirectory);
