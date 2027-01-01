@@ -1,12 +1,14 @@
 package com.justorm.crafter.launch;
 
 import com.justorm.crafter.Crafter;
+import com.justorm.crafter.CrafterCrashDetector;
 import com.justorm.crafter.FabricModActivationManager;
 import com.justorm.crafter.runtime.CrafterModLoader;
 import com.justorm.crafter.api.CrafterHooks;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
@@ -21,6 +23,21 @@ public final class CrafterBootstrap {
 
     public static void main(String[] args) throws Throwable {
         Path gameDirectory = gameDirectory(args);
+        try {
+            launch(args, gameDirectory);
+        } catch (Throwable failure) {
+            try {
+                Path report = CrafterCrashDetector.writeReport(gameDirectory, failure);
+                LOGGER.severe("A crash report was created: " + report);
+            } catch (Exception reportFailure) {
+                failure.addSuppressed(reportFailure);
+                LOGGER.log(Level.SEVERE, "Crafter could not write its crash report.", reportFailure);
+            }
+            throw failure;
+        }
+    }
+
+    private static void launch(String[] args, Path gameDirectory) throws Throwable {
         Path modsDirectory = gameDirectory.resolve("mods").toAbsolutePath().normalize();
 
         VersionCompatibilityPreflight.check(modsDirectory);
