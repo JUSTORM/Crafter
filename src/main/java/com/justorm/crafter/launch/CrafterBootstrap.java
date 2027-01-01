@@ -2,6 +2,8 @@ package com.justorm.crafter.launch;
 
 import com.justorm.crafter.Crafter;
 import com.justorm.crafter.CrafterCrashDetector;
+import com.justorm.crafter.CrafterBackup;
+import com.justorm.crafter.CrafterUpdateManager;
 import com.justorm.crafter.CrafterModChecker;
 import com.justorm.crafter.CrafterPerformanceAdvisor;
 import com.justorm.crafter.FabricModActivationManager;
@@ -10,6 +12,7 @@ import com.justorm.crafter.api.CrafterHooks;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -25,6 +28,9 @@ public final class CrafterBootstrap {
 
     public static void main(String[] args) throws Throwable {
         Path gameDirectory = gameDirectory(args);
+        if (runUtilityCommand(args, gameDirectory)) {
+            return;
+        }
         try {
             launch(args, gameDirectory);
         } catch (Throwable failure) {
@@ -37,6 +43,29 @@ public final class CrafterBootstrap {
             }
             throw failure;
         }
+    }
+
+    private static boolean runUtilityCommand(String[] args, Path gameDirectory) throws Exception {
+        boolean backup = java.util.Arrays.asList(args).contains("--crafter-backup");
+        boolean updateCheck = java.util.Arrays.asList(args).contains("--crafter-check-updates");
+        if (!backup && !updateCheck) {
+            return false;
+        }
+        if (backup) {
+            Path archive = CrafterBackup.create(gameDirectory);
+            LOGGER.info("Crafter Backup created: " + archive);
+        }
+        if (updateCheck) {
+            var update = CrafterUpdateManager.checkLatest(Duration.ofSeconds(8));
+            if (update.isPresent()) {
+                var available = update.get();
+                LOGGER.info("Crafter update available: " + available.currentVersion()
+                        + " -> " + available.latestVersion() + " (" + available.releaseUrl() + ")");
+            } else {
+                LOGGER.info("Crafter is up to date, or no public release is available yet.");
+            }
+        }
+        return true;
     }
 
     private static void launch(String[] args, Path gameDirectory) throws Throwable {
