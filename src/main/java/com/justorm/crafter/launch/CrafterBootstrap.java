@@ -2,6 +2,8 @@ package com.justorm.crafter.launch;
 
 import com.justorm.crafter.Crafter;
 import com.justorm.crafter.CrafterCrashDetector;
+import com.justorm.crafter.CrafterModChecker;
+import com.justorm.crafter.CrafterPerformanceAdvisor;
 import com.justorm.crafter.FabricModActivationManager;
 import com.justorm.crafter.runtime.CrafterModLoader;
 import com.justorm.crafter.api.CrafterHooks;
@@ -45,6 +47,29 @@ public final class CrafterBootstrap {
         LOGGER.info("Crafter " + Crafter.VERSION + " starting.");
         LOGGER.info("Minecraft game directory: " + gameDirectory.toAbsolutePath().normalize());
         LOGGER.info("Crafter mods directory: " + modsDirectory);
+
+        CrafterPerformanceAdvisor.Report performance = CrafterPerformanceAdvisor.analyze(gameDirectory);
+        LOGGER.info("Crafter Performance Advisor: Java memory "
+                + performance.usedMemoryBytes() / (1024 * 1024) + " MB used / "
+                + performance.maxMemoryBytes() / (1024 * 1024) + " MB max; "
+                + performance.processors() + " available processor(s).");
+        for (String suggestion : performance.suggestions()) {
+            LOGGER.info("[Performance Advisor] " + suggestion);
+        }
+
+        try {
+            var issues = CrafterModChecker.check(gameDirectory);
+            if (issues.isEmpty()) {
+                LOGGER.info("Crafter Mod Checker: no dependency or duplicate-ID issues found.");
+            } else {
+                for (var issue : issues) {
+                    LOGGER.warning("[Mod Checker][" + issue.severity() + "] "
+                            + issue.modId() + ": " + issue.message());
+                }
+            }
+        } catch (java.io.IOException checkFailure) {
+            LOGGER.log(Level.WARNING, "Crafter Mod Checker could not complete its scan.", checkFailure);
+        }
         Path fabricRuntimeMods = FabricModActivationManager.prepareForLaunch(gameDirectory, LOGGER);
         LOGGER.info("Fabric compatibility mods directory: " + fabricRuntimeMods);
 
